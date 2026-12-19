@@ -1,0 +1,76 @@
+-- Objets 2D de homedit : l'extérieur, le jardin (format : voir sejour.homeditobj).
+return {
+  name = "Extérieur",
+  order = 8,
+  objects = {
+    { id = "table_jardin_ronde", name = "Table de jardin ronde", width = 100, depth = 100, color = "#8E9AA5", shapes = {
+      { "circle", 50, 50, 50, fill = true },
+      { "circle", 50, 50, 40, fill = "#C9D1D8" },
+    } },
+    { id = "table_jardin", name = "Table de jardin", width = 160, depth = 90, color = "#8E9AA5", shapes = {
+      { "rect", 0, 0, 160, 90, r = 4, fill = true },
+      { "rect", 6, 6, 154, 84, r = 3, fill = "#C9D1D8" },
+      { "line", 80, 6, 80, 84 },
+    } },
+    { id = "chaise_longue_jardin", name = "Bain de soleil", width = 60, depth = 190, color = "#F2C14E", shapes = {
+      { "rect", 0, 0, 60, 190, r = 6, fill = true },
+      { "rect", 6, 6, 54, 70, r = 4, fill = "#FFE08A" },
+      { "rect", 6, 80, 54, 184, r = 4, fill = "#FFE08A" },
+    } },
+    { id = "parasol", name = "Parasol", width = 250, depth = 250, color = "#E07A5F", shapes = {
+      { "circle", 125, 125, 125, fill = true },
+      { "line", 125, 0, 125, 250 }, { "line", 0, 125, 250, 125 },
+      { "line", 37, 37, 213, 213 }, { "line", 213, 37, 37, 213 },
+      { "circle", 125, 125, 5, fill = "#5B6770" },
+    } },
+    { id = "barbecue", name = "Barbecue", width = 100, depth = 60, color = "#3A3330", shapes = {
+      { "rect", 0, 0, 100, 60, r = 6, fill = true },
+      { "rect", 10, 10, 90, 50, fill = "#6B625A" },
+      { "line", 10, 20, 90, 20 }, { "line", 10, 30, 90, 30 }, { "line", 10, 40, 90, 40 },
+    } },
+    { id = "piscine", name = "Piscine", width = 300, depth = 600, color = "#7FC8E8", shapes = {
+      { "rect", 0, 0, 300, 600, r = 6, fill = true },
+      { "rect", 15, 15, 285, 585, r = 4, fill = "#A9DDF2" },
+      { "line", 15, 300, 285, 300 },
+    } },
+    { id = "bac_fleurs", name = "Bac à fleurs", width = 100, depth = 40, color = "#A8714A", shapes = {
+      { "rect", 0, 0, 100, 40, r = 3, fill = true },
+      { "rect", 5, 5, 95, 35, r = 2, fill = "#6B4A30" },
+      { "circle", 20, 20, 7, fill = "#E8A0B4" }, { "circle", 50, 20, 7, fill = "#F2C14E" },
+      { "circle", 80, 20, 7, fill = "#E07A5F" },
+    } },
+    { id = "arbre", name = "Arbre", width = 300, depth = 300, color = "#7DB86A", shapes = {
+      { "circle", 150, 150, 150, fill = true },
+      { "circle", 150, 150, 100, fill = "#5FA050" },
+      { "circle", 150, 150, 8, fill = "#6B4A30" },
+    } },
+    { id = "arbuste", name = "Arbuste", width = 100, depth = 100, color = "#7DB86A", shapes = {
+      { "circle", 50, 50, 50, fill = true },
+      { "circle", 50, 50, 28, fill = "#4E8F3E" },
+    } },
+    { id = "abri_jardin", name = "Abri de jardin", width = 250, depth = 200, color = "#B5835A", shapes = {
+      { "rect", 0, 0, 250, 200, fill = true },
+      { "line", 0, 0, 125, 100 }, { "line", 250, 0, 125, 100 },
+      { "line", 0, 200, 125, 100 }, { "line", 250, 200, 125, 100 },
+      { "line", 125, 0, 125, 200 },
+    } },
+    { id = "spa", name = "Spa / jacuzzi", width = 200, depth = 200, color = "#9AA7B2", shapes = {
+      { "rect", 0, 0, 200, 200, r = 12, fill = true },
+      { "circle", 100, 100, 82, fill = "#A9DDF2" },
+      { "circle", 100, 100, 20, fill = "#7FC8E8" },
+    } },
+    { id = "banc_jardin", name = "Banc de jardin", width = 150, depth = 50, color = "#A8714A", shapes = {
+      { "rect", 0, 0, 150, 50, r = 3, fill = true },
+      { "line", 0, 14, 150, 14 }, { "line", 0, 28, 150, 28 }, { "line", 0, 40, 150, 40 },
+    } },
+    { id = "composteur", name = "Composteur", width = 80, depth = 80, color = "#6B4A30", shapes = {
+      { "rect", 0, 0, 80, 80, r = 4, fill = true },
+      { "rect", 8, 8, 72, 72, r = 2, fill = "#8C6A4F" },
+      { "line", 8, 8, 72, 72 }, { "line", 72, 8, 8, 72 },
+    } },
+    { id = "trampoline", name = "Trampoline", width = 300, depth = 300, color = "#2F3A46", shapes = {
+      { "circle", 150, 150, 150, fill = true },
+      { "circle", 150, 150, 120, fill = "#4F7DB3" },
+    } },
+  },
+}

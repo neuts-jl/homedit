@@ -1,0 +1,170 @@
+-- ============================================================
+-- Objets 2D de homedit : une catégorie par fichier (*.homeditobj, en Lua).
+--   name   : le nom de la catégorie ; order : son rang dans la liste
+--   objects : { id, name, width (cm, le long du mur), depth (cm),
+--               color = "#RRGGBB" (le fond, facultatif), shapes = { ... } }
+-- Les formes sont en cm, dans le rectangle de l'objet : u de 0 à width
+-- (vers la droite), v de 0 à depth (vers le bas) ; v = 0 est le dos de
+-- l'objet (contre le mur : la tête d'un lit, le dossier d'un canapé).
+--   { "rect", u1, v1, u2, v2, r = rayon des coins }
+--   { "circle", cu, cv, r }        { "ellipse", cu, cv, ru, rv }
+--   { "line", u1, v1, u2, v2 }     { "arc", cu, cv, r, angle1, angle2 }   (degrés)
+--   { "poly", u1, v1, u2, v2, ... , open = true (une ligne brisée) }
+-- Options d'une forme : fill = true (la couleur de l'objet) ou "#RRGGBB",
+-- stroke = false (pas de trait), w = épaisseur du trait.
+-- ============================================================
+return {
+  name = "Séjour",
+  order = 1,
+  objects = {
+    { id = "canape3", name = "Canapé 3 places", width = 210, depth = 90, color = "#7FA7D9", shapes = {
+      { "rect", 0, 0, 210, 90, r = 6, fill = true },
+      { "rect", 0, 0, 210, 22, r = 6, fill = "#5C86BD" },
+      { "rect", 0, 0, 18, 90, r = 6, fill = "#5C86BD" }, { "rect", 192, 0, 210, 90, r = 6, fill = "#5C86BD" },
+      { "line", 76, 22, 76, 90 }, { "line", 134, 22, 134, 90 },
+    } },
+    { id = "canape2", name = "Canapé 2 places", width = 160, depth = 90, color = "#E39B6B", shapes = {
+      { "rect", 0, 0, 160, 90, r = 6, fill = true },
+      { "rect", 0, 0, 160, 22, r = 6, fill = "#C77A4A" },
+      { "rect", 0, 0, 18, 90, r = 6, fill = "#C77A4A" }, { "rect", 142, 0, 160, 90, r = 6, fill = "#C77A4A" },
+      { "line", 80, 22, 80, 90 },
+    } },
+    { id = "canape_angle", name = "Canapé d'angle", width = 250, depth = 200, color = "#9AA8B8", shapes = {
+      { "poly", 0, 0, 250, 0, 250, 90, 90, 90, 90, 200, 0, 200, fill = true },
+      { "poly", 0, 0, 250, 0, 250, 22, 22, 22, 22, 200, 0, 200, fill = "#77879A" },
+      { "line", 90, 22, 90, 90 }, { "line", 170, 22, 170, 90 }, { "line", 22, 140, 90, 140 },
+      { "rect", 40, 30, 70, 60, r = 6, fill = "#F2C14E" }, { "rect", 200, 30, 235, 60, r = 6, fill = "#E07A5F" },
+    } },
+    { id = "fauteuil", name = "Fauteuil", width = 85, depth = 85, color = "#E8B04B", shapes = {
+      { "rect", 0, 0, 85, 85, r = 8, fill = true },
+      { "rect", 0, 0, 85, 20, r = 8, fill = "#C98E2C" },
+      { "rect", 0, 0, 15, 85, r = 6, fill = "#C98E2C" }, { "rect", 70, 0, 85, 85, r = 6, fill = "#C98E2C" },
+    } },
+    { id = "table_basse", name = "Table basse", width = 110, depth = 60, color = "#C89B6D", shapes = {
+      { "rect", 0, 0, 110, 60, r = 4, fill = true },
+      { "rect", 6, 6, 104, 54, r = 2, fill = "#D8B48C" },
+      { "circle", 80, 30, 8, fill = "#7DB86A" },
+    } },
+    { id = "meuble_tv", name = "Meuble TV", width = 180, depth = 45, color = "#A9774E", shapes = {
+      { "rect", 0, 0, 180, 45, fill = true },
+      { "line", 60, 0, 60, 45 }, { "line", 120, 0, 120, 45 },
+      { "rect", 35, 8, 145, 14, fill = "#2B2F3A" },
+    } },
+    { id = "table6", name = "Table 6 personnes", width = 180, depth = 200, color = "#D2A679", shapes = {
+      { "rect", 10, 10, 55, 50, r = 4, fill = "#8C6A4F" }, { "line", 10, 16, 55, 16 },
+      { "rect", 68, 10, 113, 50, r = 4, fill = "#8C6A4F" }, { "line", 68, 16, 113, 16 },
+      { "rect", 125, 10, 170, 50, r = 4, fill = "#8C6A4F" }, { "line", 125, 16, 170, 16 },
+      { "rect", 10, 150, 55, 190, r = 4, fill = "#8C6A4F" }, { "line", 10, 184, 55, 184 },
+      { "rect", 68, 150, 113, 190, r = 4, fill = "#8C6A4F" }, { "line", 68, 184, 113, 184 },
+      { "rect", 125, 150, 170, 190, r = 4, fill = "#8C6A4F" }, { "line", 125, 184, 170, 184 },
+      { "rect", 0, 55, 180, 145, r = 3, fill = true },
+      { "ellipse", 90, 100, 22, 12, fill = "#F4E3C3" },
+    } },
+    { id = "table4", name = "Table 4 personnes", width = 120, depth = 170, color = "#D2A679", shapes = {
+      { "rect", 15, 5, 55, 45, r = 4, fill = "#8C6A4F" }, { "line", 15, 11, 55, 11 },
+      { "rect", 65, 5, 105, 45, r = 4, fill = "#8C6A4F" }, { "line", 65, 11, 105, 11 },
+      { "rect", 15, 125, 55, 165, r = 4, fill = "#8C6A4F" }, { "line", 15, 159, 55, 159 },
+      { "rect", 65, 125, 105, 165, r = 4, fill = "#8C6A4F" }, { "line", 65, 159, 105, 159 },
+      { "rect", 0, 45, 120, 125, r = 3, fill = true },
+    } },
+    { id = "table_ronde", name = "Table ronde Ø 110", width = 110, depth = 110, color = "#D2A679", shapes = {
+      { "circle", 55, 55, 55, fill = true },
+      { "circle", 55, 55, 14, fill = "#7DB86A" },
+    } },
+    { id = "chaise", name = "Chaise", width = 45, depth = 50, color = "#B08360", shapes = {
+      { "rect", 0, 0, 45, 50, r = 5, fill = true },
+      { "rect", 0, 0, 45, 8, r = 3, fill = "#8C6A4F" },
+    } },
+    { id = "buffet", name = "Buffet", width = 160, depth = 45, color = "#B5835A", shapes = {
+      { "rect", 0, 0, 160, 45, fill = true },
+      { "line", 80, 0, 80, 45 },
+    } },
+    { id = "biblio", name = "Bibliothèque", width = 100, depth = 35, color = "#9C6B45", shapes = {
+      { "rect", 0, 0, 100, 35, fill = true },
+      { "rect", 4, 4, 30, 30, fill = "#D9534F", stroke = false }, { "rect", 37, 4, 63, 30, fill = "#5B9BD5", stroke = false },
+      { "rect", 70, 4, 96, 30, fill = "#F2C14E", stroke = false },
+      { "line", 33, 0, 33, 35 }, { "line", 66, 0, 66, 35 },
+    } },
+    { id = "piano", name = "Piano droit", width = 150, depth = 60, color = "#3C3C46", shapes = {
+      { "rect", 0, 0, 150, 60, fill = true },
+      { "rect", 0, 38, 150, 60, fill = "#FFFFFF" },
+      { "line", 7.14, 38, 7.14, 60 }, { "line", 14.29, 38, 14.29, 60 }, { "line", 21.43, 38, 21.43, 60 },
+      { "line", 28.57, 38, 28.57, 60 }, { "line", 35.71, 38, 35.71, 60 }, { "line", 42.86, 38, 42.86, 60 },
+      { "line", 50, 38, 50, 60 }, { "line", 57.14, 38, 57.14, 60 }, { "line", 64.29, 38, 64.29, 60 },
+      { "line", 71.43, 38, 71.43, 60 }, { "line", 78.57, 38, 78.57, 60 }, { "line", 85.71, 38, 85.71, 60 },
+      { "line", 92.86, 38, 92.86, 60 }, { "line", 100, 38, 100, 60 }, { "line", 107.14, 38, 107.14, 60 },
+      { "line", 114.29, 38, 114.29, 60 }, { "line", 121.43, 38, 121.43, 60 }, { "line", 128.57, 38, 128.57, 60 },
+      { "line", 135.71, 38, 135.71, 60 }, { "line", 142.86, 38, 142.86, 60 },
+      { "rect", 5.14, 38, 9.14, 52, fill = "#000000", stroke = false }, { "rect", 12.29, 38, 16.29, 52, fill = "#000000", stroke = false },
+      { "rect", 26.57, 38, 30.57, 52, fill = "#000000", stroke = false }, { "rect", 33.71, 38, 37.71, 52, fill = "#000000", stroke = false },
+      { "rect", 40.86, 38, 44.86, 52, fill = "#000000", stroke = false },
+      { "rect", 55.14, 38, 59.14, 52, fill = "#000000", stroke = false }, { "rect", 62.29, 38, 66.29, 52, fill = "#000000", stroke = false },
+      { "rect", 76.57, 38, 80.57, 52, fill = "#000000", stroke = false }, { "rect", 83.71, 38, 87.71, 52, fill = "#000000", stroke = false },
+      { "rect", 90.86, 38, 94.86, 52, fill = "#000000", stroke = false },
+      { "rect", 105.14, 38, 109.14, 52, fill = "#000000", stroke = false }, { "rect", 112.29, 38, 116.29, 52, fill = "#000000", stroke = false },
+      { "rect", 126.57, 38, 130.57, 52, fill = "#000000", stroke = false }, { "rect", 133.71, 38, 137.71, 52, fill = "#000000", stroke = false },
+      { "rect", 140.86, 38, 144.86, 52, fill = "#000000", stroke = false },
+    } },
+    { id = "plante", name = "Plante", width = 50, depth = 50, color = "#7DB86A", shapes = {
+      { "circle", 25, 25, 25, fill = true },
+      { "circle", 25, 25, 10, fill = "#4E8F3E" },
+      { "line", 25, 0, 25, 50 }, { "line", 0, 25, 50, 25 },
+    } },
+    { id = "tabouret_piano", name = "Tabouret de piano", width = 50, depth = 32, color = "#3C3C46", shapes = {
+      { "rect", 0, 0, 50, 32, r = 4, fill = true },
+      { "rect", 5, 4, 45, 28, r = 3, fill = "#6A6A78" },
+      { "circle", 4, 4, 2, fill = "#1E1E24" }, { "circle", 46, 4, 2, fill = "#1E1E24" },
+      { "circle", 4, 28, 2, fill = "#1E1E24" }, { "circle", 46, 28, 2, fill = "#1E1E24" },
+    } },
+    { id = "piano_queue", name = "Piano à queue", width = 150, depth = 170, color = "#2E2E36", shapes = {
+      { "poly", 0, 170, 0, 25, 20, 8, 50, 0, 90, 10, 130, 40, 150, 90, 150, 170, fill = true },
+      { "rect", 10, 142, 140, 170, fill = "#FFFFFF" },
+      { "line", 10, 142, 140, 142 },
+      { "rect", 18, 142, 23, 157, fill = "#000000", stroke = false }, { "rect", 28, 142, 33, 157, fill = "#000000", stroke = false },
+      { "rect", 43, 142, 48, 157, fill = "#000000", stroke = false }, { "rect", 53, 142, 58, 157, fill = "#000000", stroke = false },
+      { "rect", 63, 142, 68, 157, fill = "#000000", stroke = false }, { "rect", 83, 142, 88, 157, fill = "#000000", stroke = false },
+      { "rect", 93, 142, 98, 157, fill = "#000000", stroke = false }, { "rect", 108, 142, 113, 157, fill = "#000000", stroke = false },
+      { "rect", 118, 142, 123, 157, fill = "#000000", stroke = false },
+    } },
+    { id = "pouf", name = "Pouf", width = 50, depth = 50, color = "#C97B63", shapes = {
+      { "circle", 25, 25, 25, fill = true },
+      { "circle", 25, 25, 16, fill = "#DE9A82" },
+    } },
+    { id = "console", name = "Console d'entrée", width = 120, depth = 35, color = "#B5835A", shapes = {
+      { "rect", 0, 0, 120, 35, r = 2, fill = true },
+      { "line", 0, 28, 120, 28 },
+    } },
+    { id = "table_basse_ronde", name = "Table basse ronde", width = 80, depth = 80, color = "#C8A27A", shapes = {
+      { "circle", 40, 40, 40, fill = true },
+      { "circle", 40, 40, 32 },
+    } },
+    { id = "lampadaire", name = "Lampadaire", width = 30, depth = 30, color = "#F2E3A1", shapes = {
+      { "circle", 15, 15, 15, fill = true },
+      { "circle", 15, 15, 5, fill = "#555555" },
+    } },
+    { id = "banc", name = "Banc", width = 120, depth = 40, color = "#B5835A", shapes = {
+      { "rect", 0, 0, 120, 40, r = 3, fill = true },
+      { "rect", 5, 5, 115, 35, r = 3, fill = "#D9C7A8" },
+    } },
+    { id = "vitrine", name = "Vitrine", width = 90, depth = 40, color = "#9C6B45", shapes = {
+      { "rect", 0, 0, 90, 40, fill = true },
+      { "rect", 4, 4, 86, 36, fill = "#DCEBF5" },
+      { "line", 45, 4, 45, 36 },
+    } },
+    { id = "fauteuil_bascule", name = "Fauteuil à bascule", width = 65, depth = 85, color = "#A9856B", shapes = {
+      { "rect", 0, 0, 65, 85, r = 10, fill = true },
+      { "rect", 8, 8, 57, 30, r = 6, fill = "#D9C7A8" },
+      { "rect", 8, 36, 57, 78, r = 6, fill = "#D9C7A8" },
+      { "line", 2, 5, 2, 80, w = 3 }, { "line", 63, 5, 63, 80, w = 3 },
+    } },
+    { id = "table_ovale", name = "Table ovale", width = 180, depth = 100, color = "#C8A27A", shapes = {
+      { "ellipse", 90, 50, 90, 50, fill = true },
+      { "ellipse", 90, 50, 75, 38 },
+    } },
+    { id = "chaise_longue", name = "Méridienne", width = 70, depth = 170, color = "#B8A9C9", shapes = {
+      { "rect", 0, 0, 70, 170, r = 10, fill = true },
+      { "rect", 0, 0, 70, 30, r = 10, fill = "#9D8DB3" },
+      { "rect", 8, 36, 62, 160, r = 6, fill = "#D3C8E0" },
+    } },
+  },
+}

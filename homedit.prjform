@@ -1,0 +1,32 @@
+-- Project made with formedit: its forms (name.form + name.lua) and modules.
+return {
+  name = "homedit",
+  title = "homedit - plan de maison",
+  start = "homedit.form",
+  config = "homedit",
+  files = {
+    "homedit_file.lua",
+    "homedit_units.lua",
+    "homedit_geom.lua",
+    "homedit_obj.lua",
+    "homedit_dims.lua",
+    "homedit_draw.lua",
+    "homedit_pdf.lua",
+    "homedit_edit.lua",
+    "homedit_levels.lua",
+    "homedit_props.lua",
+    "homedit.form",
+  },
+  session = {
+    open = {
+      "homedit.form",
+      "homedit_edit.lua",
+    },
+    active = 1,
+    modified = 1795563203,       -- (the last time a file of it was saved)
+    watches = {
+    },
+    bps = {
+    },
+  },
+}

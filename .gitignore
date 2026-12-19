@@ -1,0 +1,8 @@
+# release archive (upload it as a GitHub Release instead)
+*.zip
+# binary distributed on SourceForge
+*.exe
+# build and run scripts
+*.bat
+# libraries (from formedit: skin, skinform...)
+lib/

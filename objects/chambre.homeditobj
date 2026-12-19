@@ -1,0 +1,138 @@
+-- Objets 2D de homedit : la chambre (format : voir sejour.homeditobj).
+return {
+  name = "Chambre",
+  order = 3,
+  objects = {
+    { id = "lit140", name = "Lit 140 × 190", width = 140, depth = 190, color = "#A9CBEA", shapes = {
+      { "rect", 0, 0, 140, 190, r = 4, fill = "#F6F1E7" },
+      { "poly", 0, 55, 40, 75, 140, 75, 140, 190, 0, 190, fill = true },
+      { "rect", 0, 0, 140, 6, fill = "#8C6A4F" },
+      { "rect", 10, 12, 65, 40, r = 8, fill = "#FFFFFF" }, { "rect", 75, 12, 130, 40, r = 8, fill = "#FFFFFF" },
+      { "line", 0, 55, 140, 55 },
+    } },
+    { id = "lit160", name = "Lit 160 × 200", width = 160, depth = 200, color = "#E8A0B4", shapes = {
+      { "rect", 0, 0, 160, 200, r = 4, fill = "#F6F1E7" },
+      { "poly", 0, 55, 45, 75, 160, 75, 160, 200, 0, 200, fill = true },
+      { "rect", 0, 0, 160, 6, fill = "#8C6A4F" },
+      { "rect", 10, 12, 75, 40, r = 8, fill = "#FFFFFF" }, { "rect", 85, 12, 150, 40, r = 8, fill = "#FFFFFF" },
+      { "line", 0, 55, 160, 55 },
+    } },
+    { id = "lit180", name = "Lit 180 × 200", width = 180, depth = 200, color = "#B7A6D9", shapes = {
+      { "rect", 0, 0, 180, 200, r = 4, fill = "#F6F1E7" },
+      { "poly", 0, 55, 50, 75, 180, 75, 180, 200, 0, 200, fill = true },
+      { "rect", 0, 0, 180, 6, fill = "#8C6A4F" },
+      { "rect", 10, 12, 85, 40, r = 8, fill = "#FFFFFF" }, { "rect", 95, 12, 170, 40, r = 8, fill = "#FFFFFF" },
+      { "line", 0, 55, 180, 55 },
+    } },
+    { id = "lit90", name = "Lit 90 × 190", width = 90, depth = 190, color = "#9FD3A8", shapes = {
+      { "rect", 0, 0, 90, 190, r = 4, fill = "#F6F1E7" },
+      { "poly", 0, 55, 30, 75, 90, 75, 90, 190, 0, 190, fill = true },
+      { "rect", 0, 0, 90, 6, fill = "#8C6A4F" },
+      { "rect", 12, 12, 78, 40, r = 8, fill = "#FFFFFF" },
+      { "line", 0, 55, 90, 55 },
+    } },
+    { id = "lit_bebe", name = "Lit bébé 60 × 120", width = 60, depth = 120, color = "#F4C6D6", shapes = {
+      { "rect", 0, 0, 60, 120, fill = "#E8D3B8" },
+      { "rect", 4, 4, 56, 116, fill = true },
+      { "line", 4, 20, 56, 20 }, { "line", 4, 100, 56, 100 },
+      { "circle", 30, 60, 6, fill = "#F2C14E" },
+    } },
+    { id = "chevet", name = "Table de chevet", width = 45, depth = 40, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 45, 40, r = 3, fill = true },
+      { "circle", 22.5, 20, 8, fill = "#FFE08A" },
+    } },
+    { id = "armoire2", name = "Armoire 2 portes", width = 100, depth = 60, color = "#D8BE9C", shapes = {
+      { "rect", 0, 0, 100, 60, fill = true },
+      { "line", 4, 30, 96, 30, w = 2 },
+      { "line", 20, 22, 20, 38 }, { "line", 40, 22, 40, 38 }, { "line", 60, 22, 60, 38 }, { "line", 80, 22, 80, 38 },
+      { "line", 50, 54, 50, 60 },
+    } },
+    { id = "armoire3", name = "Armoire 3 portes", width = 150, depth = 60, color = "#D8BE9C", shapes = {
+      { "rect", 0, 0, 150, 60, fill = true },
+      { "line", 4, 30, 146, 30, w = 2 },
+      { "line", 25, 22, 25, 38 }, { "line", 50, 22, 50, 38 }, { "line", 75, 22, 75, 38 },
+      { "line", 100, 22, 100, 38 }, { "line", 125, 22, 125, 38 },
+      { "line", 50, 54, 50, 60 }, { "line", 100, 54, 100, 60 },
+    } },
+    { id = "dressing", name = "Placard / dressing 200", width = 200, depth = 60, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 200, 60, fill = true },
+      { "line", 4, 30, 196, 30, w = 2 },
+      { "line", 0, 54, 100, 54 }, { "line", 100, 57, 200, 57 },
+    } },
+    { id = "commode", name = "Commode", width = 100, depth = 50, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 100, 50, fill = true },
+      { "line", 0, 44, 100, 44 },
+      { "circle", 80, 22, 7, fill = "#E8A0B4" },
+    } },
+    { id = "bureau", name = "Bureau", width = 120, depth = 60, color = "#CFAE84", shapes = {
+      { "rect", 0, 0, 120, 60, r = 2, fill = true },
+      { "rect", 80, 0, 120, 60, fill = "#B8915F" },
+      { "rect", 25, 6, 65, 12, fill = "#2B2F3A" },
+    } },
+    { id = "chaise_bureau", name = "Chaise de bureau", width = 55, depth = 55, color = "#4F7DB3", shapes = {
+      { "circle", 27.5, 27.5, 27, fill = true },
+      { "rect", 8, 2, 47, 12, r = 4, fill = "#36597F" },
+    } },
+    { id = "porte_placard_coul2", name = "Porte de placard coulissante 2 vantaux", width = 160, depth = 8, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 84, 4, fill = true },
+      { "rect", 76, 4, 160, 8, fill = "#EDDDC4" },
+    } },
+    { id = "porte_placard_coul3", name = "Porte de placard coulissante 3 vantaux", width = 240, depth = 8, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 84, 3, fill = true },
+      { "rect", 78, 2.5, 162, 5.5, fill = "#EDDDC4" },
+      { "rect", 156, 5, 240, 8, fill = true },
+    } },
+    { id = "porte_placard_battante", name = "Porte de placard battante", width = 80, depth = 80, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 80, 4, fill = true },
+      { "line", 0, 4, 0, 80, w = 2 },
+      { "arc", 0, 4, 76, 0, 90 },
+    } },
+    { id = "porte_placard_battante2", name = "Porte de placard battante 2 vantaux", width = 160, depth = 80, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 160, 4, fill = true },
+      { "line", 0, 4, 0, 80, w = 2 }, { "line", 160, 4, 160, 80, w = 2 },
+      { "arc", 0, 4, 76, 0, 90 }, { "arc", 160, 4, 76, 90, 180 },
+    } },
+    { id = "porte_placard_pliante", name = "Porte de placard pliante", width = 80, depth = 12, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 80, 2, fill = true },
+      { "poly", 0, 2, 10, 12, 20, 2, 30, 12, 40, 2, 50, 12, 60, 2, 70, 12, 80, 2, open = true, w = 2 },
+    } },
+    { id = "lit_superpose", name = "Lits superposés 90 × 190", width = 100, depth = 190, color = "#9FD3A8", shapes = {
+      { "rect", 0, 0, 90, 190, r = 4, fill = "#F6F1E7" },
+      { "rect", 0, 0, 90, 6, fill = "#8C6A4F" },
+      { "rect", 12, 12, 78, 40, r = 8, fill = "#FFFFFF" },
+      { "line", 0, 55, 90, 55 },
+      { "line", 94, 60, 94, 170, w = 2 }, { "line", 90, 80, 98, 80 }, { "line", 90, 100, 98, 100 },
+      { "line", 90, 120, 98, 120 }, { "line", 90, 140, 98, 140 }, { "line", 90, 160, 98, 160 },
+    } },
+    { id = "coiffeuse", name = "Coiffeuse", width = 100, depth = 45, color = "#E8D3B8", shapes = {
+      { "rect", 0, 0, 100, 45, r = 3, fill = true },
+      { "rect", 30, 4, 70, 12, fill = "#DCEBF5" },
+      { "line", 0, 38, 100, 38 }, { "line", 50, 38, 50, 45 },
+    } },
+    { id = "banc_lit", name = "Banquette de pied de lit", width = 120, depth = 40, color = "#B7A6D9", shapes = {
+      { "rect", 0, 0, 120, 40, r = 6, fill = true },
+      { "rect", 6, 6, 114, 34, r = 4, fill = "#D3C8E8" },
+    } },
+    { id = "penderie_ouverte", name = "Penderie ouverte", width = 150, depth = 50, color = "#E2CFB2", shapes = {
+      { "rect", 0, 0, 150, 50, fill = true },
+      { "line", 4, 25, 146, 25, w = 2 },
+      { "line", 20, 15, 20, 35 }, { "line", 40, 15, 40, 35 }, { "line", 60, 15, 60, 35 },
+      { "line", 80, 15, 80, 35 }, { "line", 100, 15, 100, 35 }, { "line", 120, 15, 120, 35 },
+    } },
+    { id = "tapis", name = "Tapis", width = 200, depth = 300, color = "#C9B8D9", shapes = {
+      { "rect", 0, 0, 200, 300, r = 6, fill = true },
+      { "rect", 12, 12, 188, 288, r = 4, fill = "#E4D9EE" },
+      { "rect", 24, 24, 176, 276, r = 2, fill = "#C9B8D9" },
+    } },
+    { id = "berceau", name = "Berceau", width = 50, depth = 90, color = "#F4C6D6", shapes = {
+      { "rect", 0, 0, 50, 90, r = 8, fill = true },
+      { "rect", 5, 5, 45, 85, r = 6, fill = "#FFFFFF" },
+      { "line", 5, 25, 45, 25 },
+    } },
+    { id = "table_langer", name = "Table à langer", width = 80, depth = 60, color = "#E8D3B8", shapes = {
+      { "rect", 0, 0, 80, 60, r = 3, fill = true },
+      { "rect", 6, 6, 74, 40, r = 6, fill = "#FFE9F0" },
+      { "line", 0, 52, 80, 52 },
+    } },
+  },
+}

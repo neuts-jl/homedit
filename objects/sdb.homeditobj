@@ -1,0 +1,76 @@
+-- Objets 2D de homedit : la salle de bain (format : voir sejour.homeditobj).
+return {
+  name = "Salle de bain",
+  order = 4,
+  objects = {
+    { id = "baignoire170", name = "Baignoire 170 × 70", width = 170, depth = 70, color = "#FFFFFF", shapes = {
+      { "rect", 0, 0, 170, 70, r = 4, fill = true },
+      { "rect", 8, 8, 162, 62, r = 24, fill = "#9FD4EC" },
+      { "circle", 148, 35, 3, fill = "#7A8794" },
+    } },
+    { id = "baignoire180", name = "Baignoire 180 × 80", width = 180, depth = 80, color = "#FFFFFF", shapes = {
+      { "rect", 0, 0, 180, 80, r = 4, fill = true },
+      { "rect", 8, 8, 172, 72, r = 28, fill = "#9FD4EC" },
+      { "circle", 158, 40, 3, fill = "#7A8794" },
+    } },
+    { id = "douche90", name = "Douche 90 × 90", width = 90, depth = 90, color = "#BFE6F5", shapes = {
+      { "rect", 0, 0, 90, 90, fill = true },
+      { "line", 0, 0, 90, 90 }, { "line", 90, 0, 0, 90 },
+      { "circle", 45, 45, 4, fill = "#FFFFFF" },
+    } },
+    { id = "douche_quart90", name = "Douche quart de cercle 90", width = 90, depth = 90, color = "#BFE6F5", shapes = {
+      { "poly", 0, 0, 90, 0, 89.2, 11.7, 86.9, 23.3, 83.1, 34.4, 77.9, 45, 71.4, 54.8, 63.6, 63.6, 54.8, 71.4, 45, 77.9, 34.4, 83.1, 23.3, 86.9, 11.7, 89.2, 0, 90, fill = true },
+      { "arc", 0, 0, 60, 0, 90 },
+      { "circle", 32, 32, 4, fill = "#FFFFFF" },
+    } },
+    { id = "douche120", name = "Douche 120 × 80", width = 120, depth = 80, color = "#BFE6F5", shapes = {
+      { "rect", 0, 0, 120, 80, fill = true },
+      { "line", 0, 0, 120, 80 }, { "line", 120, 0, 0, 80 },
+      { "circle", 60, 40, 4, fill = "#FFFFFF" },
+    } },
+    { id = "douche_italienne", name = "Douche italienne 140 × 90", width = 140, depth = 90, color = "#A8DCEB", shapes = {
+      { "rect", 0, 0, 140, 90, fill = true },
+      { "line", 100, 0, 100, 70, w = 2 },
+      { "line", 120, 10, 135, 10 }, { "line", 120, 20, 135, 20 }, { "line", 120, 30, 135, 30 },
+      { "line", 30, 45, 70, 45, w = 2 },
+    } },
+    { id = "lavabo", name = "Lavabo", width = 60, depth = 45, color = "#FFFFFF", shapes = {
+      { "rect", 0, 0, 60, 45, r = 4, fill = true },
+      { "ellipse", 30, 25, 21, 14, fill = "#9FD4EC" },
+      { "circle", 30, 6, 2, fill = "#7A8794" },
+    } },
+    { id = "meuble_vasque", name = "Meuble vasque 80", width = 80, depth = 50, color = "#6FB3A6", shapes = {
+      { "rect", 0, 0, 80, 50, fill = true },
+      { "rect", 15, 8, 65, 44, r = 10, fill = "#FFFFFF" },
+      { "rect", 20, 13, 60, 39, r = 8, fill = "#9FD4EC" },
+      { "circle", 40, 5, 2, fill = "#7A8794" },
+    } },
+    { id = "double_vasque", name = "Double vasque 120", width = 120, depth = 50, color = "#6FB3A6", shapes = {
+      { "rect", 0, 0, 120, 50, fill = true },
+      { "ellipse", 30, 27, 20, 15, fill = "#FFFFFF" }, { "ellipse", 30, 27, 15, 11, fill = "#9FD4EC" },
+      { "ellipse", 90, 27, 20, 15, fill = "#FFFFFF" }, { "ellipse", 90, 27, 15, 11, fill = "#9FD4EC" },
+      { "circle", 30, 6, 2, fill = "#7A8794" }, { "circle", 90, 6, 2, fill = "#7A8794" },
+    } },
+    { id = "wc", name = "WC", width = 40, depth = 65, color = "#FFFFFF", shapes = {
+      { "rect", 0, 0, 40, 18, r = 3, fill = "#E3EEF4" },
+      { "ellipse", 20, 42, 17, 23, fill = true },
+      { "ellipse", 20, 44, 11, 16, fill = "#9FD4EC" },
+    } },
+    { id = "lave_linge", name = "Lave-linge", width = 60, depth = 60, color = "#F2F4F7", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "circle", 30, 32, 20, fill = "#B9C3CE" }, { "circle", 30, 32, 14, fill = "#7FB8E0" },
+    } },
+    { id = "seche_linge", name = "Sèche-linge", width = 60, depth = 60, color = "#F2F4F7", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "circle", 30, 32, 20, fill = "#F3C98B" },
+    } },
+    { id = "seche_serviettes", name = "Sèche-serviettes", width = 50, depth = 10, color = "#E07A5F", shapes = {
+      { "rect", 0, 0, 50, 10, fill = true },
+      { "line", 5, 5, 45, 5 },
+    } },
+    { id = "colonne_sdb", name = "Colonne de rangement", width = 40, depth = 35, color = "#6FB3A6", shapes = {
+      { "rect", 0, 0, 40, 35, fill = true },
+      { "line", 0, 0, 40, 35 },
+    } },
+  },
+}

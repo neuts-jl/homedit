@@ -1,0 +1,51 @@
+-- Objets 2D de homedit : le bureau (format : voir sejour.homeditobj).
+return {
+  name = "Bureau",
+  order = 7,
+  objects = {
+    { id = "bureau160", name = "Bureau 160", width = 160, depth = 80, color = "#CFAE84", shapes = {
+      { "rect", 0, 0, 160, 80, r = 2, fill = true },
+      { "rect", 55, 8, 105, 20, fill = "#2B2F3A" },
+      { "rect", 0, 0, 40, 80, fill = "#B8915F" },
+      { "line", 0, 27, 40, 27 }, { "line", 0, 53, 40, 53 },
+    } },
+    { id = "bureau_angle", name = "Bureau d'angle", width = 160, depth = 140, color = "#CFAE84", shapes = {
+      { "poly", 0, 0, 160, 0, 160, 60, 60, 60, 60, 140, 0, 140, fill = true },
+      { "rect", 60, 8, 110, 20, fill = "#2B2F3A" },
+      { "line", 60, 0, 60, 60 },
+    } },
+    { id = "caisson", name = "Caisson à tiroirs", width = 40, depth = 55, color = "#B8915F", shapes = {
+      { "rect", 0, 0, 40, 55, r = 2, fill = true },
+      { "line", 0, 18, 40, 18 }, { "line", 0, 36, 40, 36 },
+    } },
+    { id = "fauteuil_direction", name = "Fauteuil de direction", width = 65, depth = 65, color = "#2F3A46", shapes = {
+      { "circle", 32.5, 32.5, 31, fill = true },
+      { "rect", 8, 4, 57, 18, r = 5, fill = "#1E252D" },
+      { "rect", 2, 22, 10, 50, r = 3, fill = "#1E252D" }, { "rect", 55, 22, 63, 50, r = 3, fill = "#1E252D" },
+    } },
+    { id = "classeur", name = "Classeur", width = 45, depth = 60, color = "#9AA7B2", shapes = {
+      { "rect", 0, 0, 45, 60, fill = true },
+      { "line", 0, 20, 45, 20 }, { "line", 0, 40, 45, 40 },
+      { "line", 15, 10, 30, 10 }, { "line", 15, 30, 30, 30 }, { "line", 15, 50, 30, 50 },
+    } },
+    { id = "table_reunion", name = "Table de réunion", width = 240, depth = 100, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 240, 100, r = 12, fill = true },
+      { "rect", 10, 10, 230, 90, r = 8, fill = "#E9D6B8" },
+    } },
+    { id = "chaise_visiteur", name = "Chaise visiteur", width = 45, depth = 45, color = "#4F7DB3", shapes = {
+      { "rect", 0, 0, 45, 45, r = 6, fill = true },
+      { "rect", 4, 2, 41, 10, r = 3, fill = "#36597F" },
+    } },
+    { id = "etagere_bureau", name = "Étagère", width = 120, depth = 30, color = "#9C6B45", shapes = {
+      { "rect", 0, 0, 120, 30, fill = true },
+      { "line", 40, 0, 40, 30 }, { "line", 80, 0, 80, 30 },
+      { "rect", 4, 4, 18, 26, fill = "#D9534F", stroke = false }, { "rect", 46, 4, 66, 26, fill = "#5B9BD5", stroke = false },
+      { "rect", 86, 4, 110, 26, fill = "#F2C14E", stroke = false },
+    } },
+    { id = "imprimante", name = "Imprimante", width = 45, depth = 40, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 45, 40, r = 3, fill = true },
+      { "rect", 8, 6, 37, 16, fill = "#FFFFFF" },
+      { "circle", 38, 30, 2, fill = "#7DB86A" },
+    } },
+  },
+}

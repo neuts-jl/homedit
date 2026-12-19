@@ -1,0 +1,128 @@
+-- Objets 2D de homedit : entrée, escaliers, technique, garage (format : voir sejour.homeditobj).
+return {
+  name = "Divers",
+  order = 6,
+  objects = {
+    { id = "escalier", name = "Escalier droit", width = 90, depth = 300, color = "#D9B58A", shapes = {
+      { "rect", 0, 0, 90, 300, fill = true },
+      { "line", 0, 25, 90, 25 }, { "line", 0, 50, 90, 50 }, { "line", 0, 75, 90, 75 },
+      { "line", 0, 100, 90, 100 }, { "line", 0, 125, 90, 125 }, { "line", 0, 150, 90, 150 },
+      { "line", 0, 175, 90, 175 }, { "line", 0, 200, 90, 200 }, { "line", 0, 225, 90, 225 },
+      { "line", 0, 250, 90, 250 }, { "line", 0, 275, 90, 275 },
+      { "line", 45, 290, 45, 18, w = 2 }, { "poly", 37, 30, 45, 12, 53, 30, fill = "#C0392B" },
+    } },
+    { id = "escalier_quart", name = "Escalier quart tournant", width = 190, depth = 190, color = "#D9B58A", shapes = {
+      { "poly", 0, 0, 90, 0, 90, 100, 190, 100, 190, 190, 0, 190, fill = true },
+      { "line", 0, 25, 90, 25 }, { "line", 0, 50, 90, 50 }, { "line", 0, 75, 90, 75 },
+      { "line", 0, 100, 90, 100 }, { "line", 90, 100, 0, 190 }, { "line", 90, 100, 45, 190 },
+      { "line", 90, 100, 90, 190 }, { "line", 115, 100, 115, 190 }, { "line", 140, 100, 140, 190 },
+      { "line", 165, 100, 165, 190 },
+      { "poly", 45, 10, 45, 145, 180, 145, open = true, w = 2 },
+      { "poly", 168, 137, 184, 145, 168, 153, fill = "#C0392B" },
+    } },
+    { id = "meuble_chaussures", name = "Meuble à chaussures", width = 80, depth = 30, color = "#B5835A", shapes = {
+      { "rect", 0, 0, 80, 30, fill = true },
+      { "line", 40, 0, 40, 30 },
+    } },
+    { id = "portemanteau", name = "Portemanteau", width = 100, depth = 30, color = "#8C6A4F", shapes = {
+      { "rect", 0, 0, 100, 30, fill = true },
+      { "circle", 20, 15, 5, fill = "#E07A5F" }, { "circle", 40, 15, 5, fill = "#F2C14E" },
+      { "circle", 60, 15, 5, fill = "#5B9BD5" }, { "circle", 80, 15, 5, fill = "#7DB86A" },
+    } },
+    { id = "chaudiere", name = "Chaudière", width = 50, depth = 40, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 50, 40, fill = true },
+      { "circle", 25, 20, 10, fill = "#F28C28" },
+      { "line", 0, 0, 50, 40 },
+    } },
+    { id = "ballon", name = "Ballon d'eau chaude", width = 60, depth = 60, color = "#F2F4F7", shapes = {
+      { "circle", 30, 30, 30, fill = true },
+      { "circle", 30, 30, 22, fill = "#F7B7A3" },
+    } },
+    { id = "cheminee", name = "Cheminée / poêle", width = 120, depth = 50, color = "#C9B8A6", shapes = {
+      { "rect", 0, 0, 120, 50, fill = true },
+      { "poly", 30, 0, 90, 0, 80, 35, 40, 35, fill = "#3A3330" },
+      { "ellipse", 60, 18, 12, 8, fill = "#F28C28" },
+    } },
+    { id = "radiateur", name = "Radiateur", width = 80, depth = 10, color = "#F5F5F5", shapes = {
+      { "rect", 0, 0, 80, 10, fill = true },
+      { "line", 10, 0, 10, 10 }, { "line", 20, 0, 20, 10 }, { "line", 30, 0, 30, 10 },
+      { "line", 40, 0, 40, 10 }, { "line", 50, 0, 50, 10 }, { "line", 60, 0, 60, 10 }, { "line", 70, 0, 70, 10 },
+    } },
+    { id = "voiture", name = "Voiture", width = 180, depth = 450, color = "#D9534F", shapes = {
+      { "rect", 0, 0, 180, 450, r = 40, fill = true },
+      { "poly", 20, 120, 160, 120, 150, 175, 30, 175, fill = "#A9C7E3" },
+      { "poly", 30, 330, 150, 330, 160, 370, 20, 370, fill = "#A9C7E3" },
+      { "rect", 25, 175, 155, 330, r = 10, fill = "#B8403D" },
+      { "rect", -6, 140, 0, 160, fill = "#2B2F3A" }, { "rect", 180, 140, 186, 160, fill = "#2B2F3A" },
+      { "rect", 20, 8, 45, 18, r = 3, fill = "#FFF3B0" }, { "rect", 135, 8, 160, 18, r = 3, fill = "#FFF3B0" },
+    } },
+    { id = "velo", name = "Vélo", width = 60, depth = 180, color = "#2F9E8F", shapes = {
+      { "ellipse", 30, 30, 4, 30, fill = "#2B2F3A" }, { "ellipse", 30, 150, 4, 30, fill = "#2B2F3A" },
+      { "line", 30, 30, 30, 150, w = 3 }, { "line", 10, 40, 50, 40, w = 2 },
+      { "rect", 24, 95, 36, 115, r = 4, fill = true },
+    } },
+    { id = "etabli", name = "Établi", width = 150, depth = 70, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 150, 70, fill = true },
+      { "line", 0, 10, 150, 10 },
+      { "rect", 20, 25, 50, 35, fill = "#D9534F" }, { "rect", 100, 30, 125, 50, r = 3, fill = "#5B9BD5" },
+    } },
+    { id = "poele", name = "Poêle à bois", width = 60, depth = 60, color = "#3A3330", shapes = {
+      { "rect", 0, 0, 60, 60, r = 4, fill = "#B9B2A8" },
+      { "circle", 30, 30, 24, fill = true },
+      { "ellipse", 30, 36, 12, 8, fill = "#F28C28" },
+      { "circle", 30, 16, 6, fill = "#6B625A" },
+    } },
+    { id = "tremie", name = "Trémie d'escalier (vide)", width = 90, depth = 300, color = "#F4EFE6", shapes = {
+      { "rect", 0, 0, 90, 300, fill = true },
+      { "line", 0, 0, 90, 300 }, { "line", 90, 0, 0, 300 },
+    } },
+    { id = "pac", name = "Unité intérieure PAC", width = 50, depth = 35, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 50, 35, fill = true },
+      { "circle", 25, 18, 10, fill = "#5B9BD5" },
+      { "line", 5, 30, 45, 30 },
+    } },
+    { id = "escalier_colimacon", name = "Escalier en colimaçon", width = 140, depth = 140, color = "#D9B58A", shapes = {
+      { "circle", 70, 70, 70, fill = true },
+      { "line", 70, 70, 140, 70 }, { "line", 70, 70, 120, 120 }, { "line", 70, 70, 70, 140 },
+      { "line", 70, 70, 20, 120 }, { "line", 70, 70, 0, 70 }, { "line", 70, 70, 20, 20 },
+      { "line", 70, 70, 70, 0 }, { "line", 70, 70, 120, 20 },
+      { "circle", 70, 70, 8, fill = "#5B6770" },
+    } },
+    { id = "moto", name = "Moto", width = 80, depth = 210, color = "#2F3A46", shapes = {
+      { "ellipse", 40, 30, 8, 30, fill = "#1E1E24" }, { "ellipse", 40, 180, 8, 30, fill = "#1E1E24" },
+      { "rect", 25, 60, 55, 150, r = 12, fill = true },
+      { "line", 10, 55, 70, 55, w = 3 },
+    } },
+    { id = "tableau_electrique", name = "Tableau électrique", width = 40, depth = 15, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 40, 15, fill = true },
+      { "rect", 4, 3, 36, 8, fill = "#F2C14E" },
+      { "line", 20, 3, 20, 8 },
+    } },
+    { id = "cuve_fioul", name = "Cuve à fioul", width = 100, depth = 100, color = "#9AA7B2", shapes = {
+      { "rect", 0, 0, 100, 100, r = 8, fill = true },
+      { "circle", 50, 50, 14, fill = "#6B7783" },
+    } },
+    { id = "etagere_garage", name = "Étagère de rangement", width = 120, depth = 40, color = "#8E9AA5", shapes = {
+      { "rect", 0, 0, 120, 40, fill = true },
+      { "line", 40, 0, 40, 40 }, { "line", 80, 0, 80, 40 },
+      { "line", 0, 0, 120, 40 },
+    } },
+    { id = "poubelle_roulante", name = "Bac à déchets roulant", width = 60, depth = 60, color = "#4F8F5E", shapes = {
+      { "rect", 0, 0, 60, 60, r = 6, fill = true },
+      { "rect", 6, 6, 54, 54, r = 4, fill = "#3F7A4E" },
+    } },
+    { id = "pompe_chaleur_ext", name = "Pompe à chaleur extérieure", width = 90, depth = 40, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 90, 40, r = 3, fill = true },
+      { "circle", 45, 20, 16 }, { "line", 29, 20, 61, 20 }, { "line", 45, 4, 45, 36 },
+    } },
+    { id = "ascenseur", name = "Ascenseur", width = 110, depth = 140, color = "#DDE3E8", shapes = {
+      { "rect", 0, 0, 110, 140, fill = true },
+      { "rect", 10, 10, 100, 130, fill = "#F5F7F9" },
+      { "line", 0, 0, 110, 140 }, { "line", 110, 0, 0, 140 },
+    } },
+    { id = "adoucisseur", name = "Adoucisseur d'eau", width = 30, depth = 50, color = "#BFD7EA", shapes = {
+      { "rect", 0, 0, 30, 50, r = 4, fill = true },
+      { "circle", 15, 15, 9, fill = "#5B9BD5" },
+    } },
+  },
+}

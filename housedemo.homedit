@@ -1,0 +1,141 @@
+-- Simplified house plan (homedit). Units: cm, angles: degrees.
+-- Rooms are the areas closed by the walls: a room only names the area it lies in.
+-- Levels: elevation = height of the floor above the ground floor (negative: basement, cellar).
+return {
+  name = "House demo - Provence",
+  wallThickness = 30,
+  partitionThickness = 7,
+  owner = "Demo",
+  address = "Aix-en-Provence (13)",
+  current = 1,
+  levels = {
+    {
+      name = "Ground floor", elevation = 0, height = 250,
+      walls = {
+        { x1 = 85, y1 = 100, x2 = 915, y2 = 100, thickness = 30 },
+        { x1 = 85, y1 = 950, x2 = 915, y2 = 950, thickness = 30 },
+        { x1 = 100, y1 = 100, x2 = 100, y2 = 950, thickness = 30 },
+        { x1 = 900, y1 = 100, x2 = 900, y2 = 950, thickness = 30 },
+      },
+      partitions = {
+        { x1 = 305, y1 = 115, x2 = 305, y2 = 320, thickness = 7 },
+        { x1 = 115, y1 = 320, x2 = 458, y2 = 320, thickness = 7 },
+        { x1 = 455, y1 = 115, x2 = 455, y2 = 470, thickness = 7 },
+        { x1 = 452, y1 = 470, x2 = 658, y2 = 470, thickness = 7 },
+        { x1 = 655, y1 = 115, x2 = 655, y2 = 470, thickness = 7 },
+      },
+      openings = {
+        { type = "entrance", x = 507, y = 100, angle = 0, width = 90, height = 215, elevation = 0, leaves = 1, flipH = true, flipV = false },
+        { type = "door", x = 100, y = 220, angle = 270, width = 83, height = 215, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "window", x = 380, y = 100, angle = 0, width = 50, height = 70, elevation = 145, leaves = 1, flipH = false, flipV = false },
+        { type = "window", x = 779, y = 100, angle = 0, width = 100, height = 105, elevation = 110, leaves = 2, flipH = false, flipV = false },
+        { type = "window", x = 100, y = 420, angle = 270, width = 100, height = 125, elevation = 95, leaves = 2, flipH = false, flipV = false },
+        { type = "window", x = 900, y = 720, angle = 90, width = 120, height = 125, elevation = 95, leaves = 2, flipH = false, flipV = false },
+        { type = "frenchdoor", x = 300, y = 950, angle = 0, width = 180, height = 215, elevation = 0, leaves = 2, flipH = false, flipV = true },
+        { type = "frenchdoor", x = 700, y = 950, angle = 0, width = 180, height = 215, elevation = 0, leaves = 2, flipH = false, flipV = true },
+        { type = "door", x = 260, y = 320, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 455, y = 220, angle = 90, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 507, y = 470, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+      },
+      rooms = {
+        { name = "Utility room", x = 210, y = 230 },  -- 3,76 m²
+        { name = "WC", x = 400, y = 220 },  -- 2,88 m²
+        { name = "Entrance hall", x = 510, y = 420 },  -- 6,78 m²
+        { name = "Living / Dining / Kitchen", x = 560, y = 860 },  -- 48,70 m²
+      },
+      furniture = {
+        { obj = "divers/escalier", name = "Stairs 15 risers", x = 607, y = 294, angle = 180, width = 88, depth = 352 },
+        { obj = "sdb/lave_linge", name = "Washer", x = 150, y = 145, angle = 0, width = 60, depth = 60 },
+        { obj = "sdb/seche_linge", name = "Dryer", x = 211, y = 145, angle = 0, width = 60, depth = 60 },
+        { obj = "divers/ballon", name = "Heat-pump water heater", x = 271, y = 145, angle = 0, width = 60, depth = 60 },
+        { obj = "divers/pac", name = "Heat pump (indoor unit)", x = 150, y = 299, angle = 180, width = 50, depth = 35 },
+        { obj = "wc/wc", name = "Toilet", x = 340, y = 148, angle = 0, width = 40, depth = 65 },
+        { obj = "wc/lave_mains", name = "Hand basin", x = 321, y = 270, angle = 270, width = 40, depth = 25 },
+        { obj = "cuisine/frigo", name = "Refrigerator", x = 689, y = 148, angle = 0, width = 60, depth = 65 },
+        { obj = "cuisine/evier2", name = "Sink, 2 bowls", x = 779, y = 145, angle = 0, width = 120, depth = 60 },
+        { obj = "cuisine/lave_vaisselle", name = "Dishwasher", x = 855, y = 205, angle = 90, width = 60, depth = 60 },
+        { obj = "cuisine/meuble_bas60", name = "Base cabinet 60", x = 855, y = 265, angle = 90, width = 60, depth = 60 },
+        { obj = "cuisine/plaque", name = "Induction hob", x = 855, y = 325, angle = 90, width = 60, depth = 60 },
+        { obj = "cuisine/meuble_bas60", name = "Base cabinet 60", x = 855, y = 385, angle = 90, width = 60, depth = 60 },
+        { obj = "cuisine/colonne", name = "Oven column", x = 855, y = 445, angle = 90, width = 60, depth = 60 },
+        { obj = "sejour/table6", name = "Dining table 6", x = 720, y = 640, angle = 0, width = 180, depth = 200 },
+        { obj = "sejour/canape3", name = "Sofa, 3 seats", x = 440, y = 700, angle = 90, width = 210, depth = 90 },
+        { obj = "sejour/table_basse", name = "Coffee table", x = 330, y = 700, angle = 90, width = 110, depth = 60 },
+        { obj = "sejour/meuble_tv", name = "TV unit", x = 138, y = 700, angle = 270, width = 180, depth = 45 },
+        { obj = "sejour/fauteuil", name = "Armchair", x = 330, y = 545, angle = 0, width = 85, depth = 85 },
+        { obj = "sejour/biblio", name = "Bookcase", x = 390, y = 341, angle = 0, width = 100, depth = 35 },
+        { obj = "divers/poele", name = "Wood stove", x = 165, y = 354, angle = 0, width = 60, depth = 60 },
+        { obj = "sejour/plante", name = "Olive tree (pot)", x = 855, y = 905, angle = 0, width = 50, depth = 50 },
+      },
+    },
+    {
+      name = "First floor", elevation = 270, height = 250,
+      walls = {
+        { x1 = 85, y1 = 100, x2 = 915, y2 = 100, thickness = 30 },
+        { x1 = 85, y1 = 950, x2 = 915, y2 = 950, thickness = 30 },
+        { x1 = 100, y1 = 100, x2 = 100, y2 = 950, thickness = 30 },
+        { x1 = 900, y1 = 100, x2 = 900, y2 = 950, thickness = 30 },
+      },
+      partitions = {
+        { x1 = 115, y1 = 470, x2 = 564, y2 = 470, thickness = 7 },
+        { x1 = 652, y1 = 470, x2 = 885, y2 = 470, thickness = 7 },
+        { x1 = 455, y1 = 115, x2 = 455, y2 = 470, thickness = 7 },
+        { x1 = 455, y1 = 270, x2 = 560, y2 = 270, thickness = 7 },
+        { x1 = 560, y1 = 115, x2 = 560, y2 = 470, thickness = 7 },
+        { x1 = 655, y1 = 115, x2 = 655, y2 = 470, thickness = 7 },
+        { x1 = 360, y1 = 470, x2 = 360, y2 = 580, thickness = 7 },
+        { x1 = 357, y1 = 580, x2 = 885, y2 = 580, thickness = 7 },
+        { x1 = 500, y1 = 580, x2 = 500, y2 = 935, thickness = 7 },
+        { x1 = 770, y1 = 470, x2 = 770, y2 = 580, thickness = 7 },
+      },
+      openings = {
+        { type = "window", x = 100, y = 290, angle = 270, width = 100, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = false },
+        { type = "window", x = 607, y = 100, angle = 0, width = 60, height = 90, elevation = 130, leaves = 1, flipH = false, flipV = false },
+        { type = "window", x = 780, y = 100, angle = 0, width = 60, height = 75, elevation = 150, leaves = 1, flipH = false, flipV = false },
+        { type = "window", x = 300, y = 950, angle = 0, width = 120, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = true },
+        { type = "window", x = 100, y = 625, angle = 270, width = 80, height = 115, elevation = 100, leaves = 1, flipH = false, flipV = false },
+        { type = "window", x = 690, y = 950, angle = 0, width = 120, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = true },
+        { type = "window", x = 900, y = 630, angle = 90, width = 80, height = 115, elevation = 100, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 410, y = 470, angle = 180, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 455, y = 190, angle = 90, width = 63, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false, sliding = true },
+        { type = "door", x = 507, y = 470, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 715, y = 470, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 770, y = 525, angle = 90, width = 63, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false, sliding = true },
+        { type = "door", x = 430, y = 580, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },
+        { type = "door", x = 550, y = 580, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = true, flipV = false },
+      },
+      rooms = {
+        { name = "Bedroom 1", x = 300, y = 360 },  -- 11,83 m²
+        { name = "Wardrobe", x = 507, y = 190 },  -- 1,48 m²
+        { name = "WC", x = 507, y = 400 },  -- 1,89 m²
+        { name = "Landing", x = 600, y = 525 },  -- 7,31 m²
+        { name = "Shower room", x = 780, y = 400 },  -- 7,96 m²
+        { name = "Linen", x = 827, y = 525 },  -- 1,15 m²
+        { name = "Bedroom 2", x = 300, y = 620 },  -- 16,07 m²
+        { name = "Bedroom 3", x = 650, y = 620 },  -- 13,41 m²
+      },
+      furniture = {
+        { obj = "divers/tremie", name = "Stairwell (void)", x = 607, y = 294, angle = 180, width = 88, depth = 352 },
+        { obj = "chambre/lit140", name = "Bed 140 x 190", x = 285, y = 210, angle = 0, width = 140, depth = 190 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 191, y = 135, angle = 0, width = 45, depth = 40 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 378, y = 135, angle = 0, width = 45, depth = 40 },
+        { obj = "chambre/bureau", name = "Desk", x = 200, y = 436, angle = 180, width = 120, depth = 60 },
+        { obj = "chambre/chaise_bureau", name = "Office chair", x = 200, y = 378, angle = 180, width = 55, depth = 55 },
+        { obj = "chambre/lit160", name = "Bed 160 x 200", x = 215, y = 760, angle = 270, width = 160, depth = 200 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 135, y = 657, angle = 270, width = 45, depth = 40 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 135, y = 863, angle = 270, width = 45, depth = 40 },
+        { obj = "chambre/dressing", name = "Walk-in closet 200", x = 220, y = 504, angle = 0, width = 200, depth = 60 },
+        { obj = "chambre/commode", name = "Dresser", x = 420, y = 910, angle = 180, width = 100, depth = 50 },
+        { obj = "chambre/lit160", name = "Bed 160 x 200", x = 785, y = 760, angle = 90, width = 160, depth = 200 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 865, y = 657, angle = 90, width = 45, depth = 40 },
+        { obj = "chambre/chevet", name = "Nightstand", x = 865, y = 863, angle = 90, width = 45, depth = 40 },
+        { obj = "chambre/armoire2", name = "Wardrobe, 2 doors", x = 534, y = 780, angle = 270, width = 100, depth = 60 },
+        { obj = "sdb/douche_italienne", name = "Walk-in shower 140 x 90", x = 815, y = 160, angle = 0, width = 140, depth = 90 },
+        { obj = "sdb/double_vasque", name = "Double vanity 120", x = 684, y = 260, angle = 270, width = 120, depth = 50 },
+        { obj = "sdb/colonne_sdb", name = "Storage column", x = 676, y = 350, angle = 270, width = 40, depth = 35 },
+        { obj = "sdb/seche_serviettes", name = "Towel warmer", x = 880, y = 330, angle = 90, width = 50, depth = 10 },
+        { obj = "wc/wc_suspendu", name = "Wall-hung toilet", x = 507, y = 301, angle = 0, width = 37, depth = 55 },
+      },
+    },
+  },
+}

@@ -1,0 +1,115 @@
+-- Objets 2D de homedit : la cuisine (format : voir sejour.homeditobj).
+return {
+  name = "Cuisine",
+  order = 2,
+  objects = {
+    { id = "meuble_bas60", name = "Meuble bas 60", width = 60, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "line", 0, 55, 60, 55 },
+    } },
+    { id = "meuble_bas120", name = "Meuble bas 120", width = 120, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 120, 60, fill = true },
+      { "line", 60, 0, 60, 55 }, { "line", 0, 55, 120, 55 },
+    } },
+    { id = "evier", name = "Évier 1 bac + égouttoir", width = 120, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 120, 60, fill = true },
+      { "rect", 8, 8, 56, 52, r = 6, fill = "#BFD8EA" },
+      { "circle", 32, 30, 3, fill = "#7A8794" },
+      { "rect", 64, 8, 112, 52, r = 3, fill = "#D6DEE5" },
+      { "line", 72, 14, 72, 46 }, { "line", 80, 14, 80, 46 }, { "line", 88, 14, 88, 46 },
+      { "line", 96, 14, 96, 46 }, { "line", 104, 14, 104, 46 },
+      { "circle", 32, 4, 2, fill = "#7A8794" },
+    } },
+    { id = "evier2", name = "Évier 2 bacs", width = 120, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 120, 60, fill = true },
+      { "rect", 8, 8, 58, 52, r = 6, fill = "#BFD8EA" },
+      { "rect", 62, 8, 112, 52, r = 6, fill = "#BFD8EA" },
+      { "circle", 33, 30, 3, fill = "#7A8794" }, { "circle", 87, 30, 3, fill = "#7A8794" },
+      { "circle", 60, 4, 2, fill = "#7A8794" },
+    } },
+    { id = "plaque", name = "Plaque de cuisson", width = 60, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "rect", 4, 4, 56, 56, r = 3, fill = "#2B2F3A", stroke = false },
+      { "circle", 18, 18, 10, fill = "#C0392B" }, { "circle", 42, 18, 8, fill = "#8E3B33" },
+      { "circle", 18, 42, 8, fill = "#8E3B33" }, { "circle", 42, 42, 10, fill = "#C0392B" },
+    } },
+    { id = "four", name = "Four / meuble four", width = 60, depth = 60, color = "#D9DDE2", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "rect", 8, 30, 52, 54, r = 2, fill = "#2B2F3A" },
+      { "line", 12, 26, 48, 26, w = 2 },
+    } },
+    { id = "frigo", name = "Réfrigérateur", width = 60, depth = 65, color = "#EAF4FB", shapes = {
+      { "rect", 0, 0, 60, 65, fill = true },
+      { "rect", 4, 4, 56, 58, fill = "#D2E8F7" },
+      { "line", 4, 4, 56, 58 }, { "line", 56, 4, 4, 58 },
+    } },
+    { id = "frigo_us", name = "Réfrigérateur américain", width = 90, depth = 70, color = "#D5DBE1", shapes = {
+      { "rect", 0, 0, 90, 70, fill = true },
+      { "rect", 4, 4, 86, 62, fill = "#BCC6D0" },
+      { "line", 45, 4, 45, 62 },
+      { "line", 4, 4, 86, 62 }, { "line", 86, 4, 4, 62 },
+    } },
+    { id = "lave_vaisselle", name = "Lave-vaisselle", width = 60, depth = 60, color = "#DDE3EA", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "rect", 6, 6, 54, 54, fill = "#BFD8EA" },
+      { "line", 6, 6, 54, 54 }, { "line", 54, 6, 6, 54 },
+    } },
+    { id = "hotte", name = "Hotte (au-dessus)", width = 60, depth = 50, color = "#C9D1D9", shapes = {
+      { "poly", 0, 0, 60, 0, 60, 50, 0, 50, fill = true },
+      { "poly", 0, 50, 22, 0, open = true }, { "poly", 60, 50, 38, 0, open = true },
+    } },
+    { id = "ilot", name = "Îlot central", width = 180, depth = 90, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 180, 90, r = 4, fill = true },
+      { "rect", 6, 6, 174, 84, r = 2, fill = "#F1E6D2" },
+      { "circle", 40, 45, 10, fill = "#F28C28" }, { "circle", 55, 52, 7, fill = "#7DB86A" },
+    } },
+    { id = "colonne", name = "Colonne (placard)", width = 60, depth = 60, color = "#E9D8B4", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "line", 0, 0, 60, 60 },
+    } },
+    { id = "tabouret", name = "Tabouret haut", width = 40, depth = 40, color = "#D9534F", shapes = {
+      { "circle", 20, 20, 18, fill = true },
+      { "circle", 20, 20, 8, fill = "#B33A36" },
+    } },
+    { id = "cuisiniere", name = "Cuisinière", width = 60, depth = 60, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 60, 60, fill = true },
+      { "circle", 17, 17, 9 }, { "circle", 43, 17, 7 }, { "circle", 17, 43, 7 }, { "circle", 43, 43, 9 },
+      { "rect", 15, 56, 45, 60, fill = "#5B6770" },
+    } },
+    { id = "congelateur", name = "Congélateur", width = 60, depth = 65, color = "#F2F4F7", shapes = {
+      { "rect", 0, 0, 60, 65, r = 2, fill = true },
+      { "line", 0, 55, 60, 55 }, { "line", 10, 50, 50, 50 },
+      { "line", 0, 0, 60, 65 },
+    } },
+    { id = "cave_vin", name = "Cave à vin", width = 60, depth = 60, color = "#D8DEE4", shapes = {
+      { "rect", 0, 0, 60, 60, r = 2, fill = true },
+      { "rect", 6, 6, 54, 54, fill = "#7B3F5C" },
+      { "line", 6, 22, 54, 22 }, { "line", 6, 38, 54, 38 },
+    } },
+    { id = "micro_ondes", name = "Four à micro-ondes", width = 45, depth = 35, color = "#E9ECEF", shapes = {
+      { "rect", 0, 0, 45, 35, r = 2, fill = true },
+      { "rect", 4, 6, 30, 31, fill = "#3A4750" },
+      { "circle", 38, 12, 3 }, { "circle", 38, 24, 3 },
+    } },
+    { id = "meuble_angle", name = "Meuble d'angle", width = 90, depth = 90, color = "#E9D8B4", shapes = {
+      { "poly", 0, 0, 90, 0, 90, 60, 60, 60, 60, 90, 0, 90, fill = true },
+      { "line", 0, 0, 60, 60 }, { "line", 60, 60, 90, 60 }, { "line", 60, 60, 60, 90 },
+    } },
+    { id = "comptoir_bar", name = "Comptoir de bar", width = 150, depth = 50, color = "#C8A27A", shapes = {
+      { "rect", 0, 0, 150, 50, r = 3, fill = true },
+      { "rect", 4, 4, 146, 46, r = 2, fill = "#EBD9BD" },
+    } },
+    { id = "poubelle", name = "Poubelle", width = 35, depth = 35, color = "#8E9AA5", shapes = {
+      { "circle", 17.5, 17.5, 17.5, fill = true },
+      { "circle", 17.5, 17.5, 12 },
+    } },
+    { id = "table_cuisine", name = "Table de cuisine", width = 120, depth = 70, color = "#D9B58A", shapes = {
+      { "rect", 0, 0, 120, 70, r = 3, fill = true },
+      { "rect", 6, 6, 114, 64, r = 2, fill = "#F1E6D2" },
+    } },
+    { id = "meuble_haut", name = "Meuble haut", width = 60, depth = 35, color = "#F1E6D2", shapes = {
+      { "rect", 0, 0, 60, 35, fill = true },
+      { "line", 0, 0, 60, 35 }, { "line", 60, 0, 0, 35 },
+    } },
+  },
+}
