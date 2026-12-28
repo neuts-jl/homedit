@@ -137,6 +137,11 @@ return function(S)
         d.name = on[d.key] or d.name0
       end
     end
+    local p = LIB.byKey["divers/faitiere"]     -- (hors des listes : nommé à part)
+    if p then
+      p.name0 = p.name0 or p.name
+      p.name = on[p.key] or p.name0
+    end
   end
 
   -- (Re)lit la bibliothèque d'objets.
@@ -161,7 +166,9 @@ return function(S)
             refused = refused + bad
             local d = { key = base .. "/" .. tostring(o.id or i), name = tostring(o.name or o.id or tr("obj.default", i)),
                         width = width, depth = depth, color = o.color, shapes = shapes, cat = cat }
-            cat.objects[#cat.objects + 1] = d
+            if d.key ~= "divers/faitiere" then   -- (le poinçon : un outil de toiture, pas un objet)
+              cat.objects[#cat.objects + 1] = d
+            end
             LIB.byKey[d.key] = d
           else
             refused = refused + 1
@@ -375,6 +382,9 @@ return function(S)
   -- Plaque l'objet f au mur le plus proche (son dos contre la face du mur),
   -- si son centre en est assez près ; sinon le laisse.
   local function fitToWall(f)
+    if f.obj == "divers/velux" or f.obj == "divers/faitiere" then   -- (sur le toit : jamais contre un mur)
+      return
+    end
     local best, bd
     for _, w in ipairs(S.home.walls) do
       local d, _, qx, qy = segDist(f.x, f.y, w.x1, w.y1, w.x2, w.y2)

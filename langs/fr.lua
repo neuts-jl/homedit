@@ -33,6 +33,8 @@ return {
     -- un nouveau plan : épaisseur des murs, des cloisons, hauteur des murs ;
     -- hauteur d'un sous-sol, d'une cave
     wall = 20, partition = 7, height = 250, basement = 250, cellar = 220,
+    -- sous le toit : la hauteur à partir de laquelle la surface est habitable
+    minHeight = 180,
     -- les ouvertures nouvelles : largeur, hauteur, hauteur de pose (allège)
     openings = {
       door       = { width = 83,  height = 204, elevation = 0 },
@@ -58,7 +60,24 @@ return {
     ["tool.garage"] = "Porte de garage : cliquer sur un mur",
     ["tool.frenchdoor"] = "Porte-fenêtre : cliquer sur un mur",
     ["tool.passage"] = "Ouverture (passage sans porte) : cliquer sur un mur",
+    ["tool.faitiere"] = "Sommet : cliquer là où doit être la pointe du toit  —  clic droit : Sélection",
+    ["tool.velux"] = "Fenêtre de toit : cliquer pour la poser  —  R : pivoter, clic droit : Sélection",
     ["tool.room"] = "Nom de pièce : cliquer dans une pièce sans nom pour la nommer ; ailleurs : ajoute une étiquette",
+    ["tool.measure"] = "Mesure : glisser d'un point à l'autre, ou cliquer les deux (Maj : sans accrocher)  —  Échap : effacer, clic droit : Sélection",
+    ["tool.bgscale"] = "Échelle de l'image : glisser sur une longueur connue (un mur, une cote), d'un bout à l'autre  —  clic droit : Sélection",
+    ["tool.bgmove"] = "Déplacer l'image de fond : la glisser, ou les flèches  —  clic droit : Sélection",
+    ["tool.bglevel"] = "Redresser l'image : glisser le long d'un mur, qui deviendra horizontal ou vertical  —  clic droit : Sélection",
+    ["bg.leveled"] = "Image redressée (rotation : {1}°)",
+    ["bg.noRotate"] = "Impossible de tourner l'image : {1}",
+    ["bg.title"] = "Image de fond",
+    ["bg.missing"] = "Image introuvable : {1}",
+    ["bg.scaleTitle"] = "Échelle de l'image",
+    ["bg.scaleAsk"] = "Vraie longueur de ce trait (par exemple {1}) :",
+    ["bg.badLength"] = "Longueur non valable : l'échelle ne change pas",
+    ["bg.scaled"] = "Échelle réglée : ce trait mesure {1}",
+    ["bg.added"] = "Glissez maintenant sur une longueur connue de l'image, pour la mettre à l'échelle",
+    ["status.measure"] = "Mesure : {1}",
+    ["status.measure2"] = "Mesure : {1}  (horizontale {2}, verticale {3})",
     ["tool.object"] = "Objet : cliquer pour le poser (plaqué au mur le plus proche ; Maj : librement)  —  R : pivoter, clic droit : Sélection",
     -- types d'ouvertures
     ["type.door"] = "Porte",
@@ -88,6 +107,7 @@ return {
     ["edit.joinParallel"] = "Ces murs sont parallèles : ils ne peuvent pas se joindre",
     ["edit.joinShort"] = "Impossible : il ne resterait rien du mur",
     ["edit.locked"] = "Construction verrouillée",
+    ["roof.apexTop"] = "Les sommets se posent sur le dernier étage : {1}",
     ["edit.lockOn"] = "Construction verrouillée : murs et ouvertures figés",
     ["edit.lockOff"] = "Construction déverrouillée",
     -- pièces et étiquettes
@@ -102,6 +122,10 @@ return {
     ["room.labelOut"] = "Un texte libre, hors des pièces. Glissez-le dans une pièce sans nom pour la nommer.",
     ["room.labelIn"] = "Un texte libre dans « {1} ». Pour en faire une pièce à part, ajoutez un mur pour la séparer.",
     ["room.computed"] = "Surface calculée d'après les murs (faces intérieures). Glisser le nom pour le déplacer.",
+    ["room.hab"] = "{1} habitable",
+    ["room.nonHab"] = "Non habitable",
+    ["room.floor"] = "Surface au sol : {1}",
+    ["room.low"] = "Dont H < {1} : {2}",
     -- menus du clic droit
     ["menu.nameRoom"] = "Nommer cette pièce...",
     ["menu.addLabel"] = "Ajouter une étiquette...",
@@ -169,9 +193,9 @@ return {
     ["info.walls"] = "{1} murs",
     ["info.count"] = "{1} × {2}",
     ["info.nonHab"] = "  (non habitable)",
-    ["info.rooms"] = "{1} pièces — surface totale {2}",
+    ["info.rooms"] = "{1} pièces — surface au sol {2}",
     ["info.habitable"] = "Surface habitable : {1}",
-    ["info.house"] = "Maison ({1} niveaux) — habitable : {2}, totale {3}",
+    ["info.house"] = "Maison ({1} niveaux) — habitable : {2}, au sol {3}",
     -- fichiers
     ["file.newPlan"] = "Nouveau plan",
     ["file.defaultName"] = "maison",
@@ -191,9 +215,11 @@ return {
     ["file.quitAsk"] = "Enregistrer les modifications du plan ?",
     -- à propos
     ["about.title"] = "À propos de homedit",
-    ["about.text"] = "homedit — plan de maison\nVersion {1}\n\nMurs, cloisons, ouvertures, pièces et surfaces, niveaux, mobilier ; " ..
-                     "export PDF à l'échelle.\n\nNEUTS JL © 2008 - 2027",
+    ["about.text"] = "homedit — éditeur de plans de maison\nVersion {1}\n\nPlan en 2D, visite en 3D, export PDF à l'échelle.\n" ..
+                     "Surfaces calculées, niveaux, toit, mobilier, image de fond, import Sweet Home 3D.\n\n" ..
+                     "Écrit en Lua, sources disponibles :\ngithub.com/neuts-jl/homedit\n\nNEUTS JL © 2008 - 2027",
     -- PDF
+    ["view3d.noPage"] = "La page 3D est absente :\n{1}",
     ["pdf.defaultName"] = "plan",
     ["pdf.plan"] = "Plan",
     ["pdf.subtitle"] = "Plan de maison — {1}",
@@ -201,8 +227,11 @@ return {
     ["pdf.scale"] = "Échelle {1}",
     ["pdf.paper"] = "{1} paysage — {2}",
     ["pdf.habitable"] = "Surface habitable : {1}",
-    ["pdf.total"] = "Surface totale : {1}  ({2} pièces)",
+    ["pdf.total"] = "Surface au sol : {1}  ({2} pièces)",
     ["pdf.heights"] = "Hauteur des murs : {1} — sol à {2}",
+    ["pdf.house"] = "Habitable : {1} — sol : {2}",
+    ["pdf.houseRooms"] = "Maison : {1} niveaux, {2} pièces",
+    ["pdf.level"] = "{1} : {2}, {3}  ({4} pièces)",
     ["pdf.cantDraw"] = "Impossible de dessiner le plan :\n{1}",
     ["pdf.exportTitle"] = "Exporter en PDF",
     ["pdf.saved"] = "Le PDF est enregistré (échelle {1}) :\n{2}\n\nL'ouvrir ?",

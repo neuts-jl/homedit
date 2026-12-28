@@ -11,11 +11,14 @@
 --   return {
 --     name = "...", current = 1,
 --     owner = "...", address = "...", cadastre = "AB 123",   -- (facultatifs)
+--     north = 345,              -- (facultatif) le nord, en degrés depuis le haut du plan
+--     roof = { shape = "multi", height = 250 },        -- (facultatif) le toit de la vue 3D
 --     levels = {                                       -- du plus bas au plus haut
 --       { name = "Rez-de-chaussée", elevation = 0, height = 250,   -- altitude du sol, hauteur des murs
 --         walls = { { x1 =, y1 =, x2 =, y2 =, thickness = [] }, ... },   -- murs porteurs
 --         partitions = { ... },                     -- les cloisons (comme walls ; facultatif)
 --         openings = { { type = "window", x =, y =, width =, angle =, flip = false }, ... },
+--         background = { file =, x =, y =, width =, height =, opacity =, angle =, hidden = },   -- (facultatif) l'image de fond
 --         rooms = { { name = "Salon", x =, y = }, ... } },   -- un nom posé dans une zone fermée
 --     },
 --   }
@@ -71,6 +74,41 @@ function H.setType(o, ty)
 end
 
 local function round(v) return math.floor((tonumber(v) or 0) + 0.5) end
+
+-- Le toit (vue 3D). shape : "multi" (multipente, jusqu'au rez-de-chaussée),
+-- "2" ou "4" pans ; height : la hauteur de la faîtière au-dessus des murs
+-- du rez-de-chaussée (cm) ; tiles : la couleur des tuiles, "#RRGGBB" (les anciens plans :
+-- "red" ou "black").
+H.ROOFS = { "multi", "2", "4" }
+H.TILES = { red = "#C4673F", black = "#4A4D55" }
+H.ROOF = { shape = "multi", height = 250, tiles = H.TILES.red, thickness = 30, overhang = 30 }
+-- Le nord : en degrés, dans le sens des aiguilles depuis le haut du plan
+-- (nil : en haut).
+function H.north(v)
+  v = tonumber(v)
+  if v and v == v and math.abs(v) < 1e6 then
+    v = math.floor(v % 360 + 0.5) % 360
+    if v ~= 0 then
+      return v
+    end
+  end
+end
+
+function H.roof(shape, height, tiles, thickness, overhang)
+  local r = { shape = H.ROOF.shape, height = math.max(50, math.min(1000, round(tonumber(height) or H.ROOF.height))), tiles = H.ROOF.tiles,
+              thickness = math.max(0, math.min(100, round(tonumber(thickness) or H.ROOF.thickness))),
+              overhang = math.max(0, math.min(200, round(tonumber(overhang) or H.ROOF.overhang))) }
+  tiles = H.TILES[tiles] or tiles
+  if H.hexColor(tiles) then
+    r.tiles = tiles:upper()
+  end
+  for _, s in ipairs(H.ROOFS) do
+    if s == shape then
+      r.shape = s
+    end
+  end
+  return r
+end
 
 -- ------------------------------------------------------------
 -- Niveaux : cave, sous-sol, rez-de-chaussée, étages. Chaque niveau a
@@ -422,9 +460,18 @@ end
 function H.habitableArea(home, Z)
   local areas = H.roomAreas(home, Z)
   local s = Z.total or 0
+  local out = {}                                  -- les zones non habitables
   for i, rm in ipairs(home.rooms) do
     if areas[i] and rm.habitable == false then
       s = s - areas[i]
+      out[H.zoneAt(Z, rm.x, rm.y)] = true
+    end
+  end
+  if Z.low then                                   -- (sous le toit : trop bas, pas habitable)
+    for id = 1, Z.count do
+      if not out[id] and H.isRoom(Z, id) then
+        s = s - (Z.low[id] or 0)
+      end
     end
   end
   return s
@@ -527,7 +574,23 @@ function H.hexColor(s)
   end
 end
 
-function H.text(home)
+-- L'image de fond d'un niveau, en texte. dir : le dossier du plan (une image
+-- de ce dossier est enregistrée par son nom seul : les deux se déplacent
+-- ensemble). Les octets non ASCII du chemin sont écrits \ddd.
+local function backgroundText(b, dir)
+  local f = b.file:gsub("\\", "/")
+  dir = dir and dir:gsub("\\", "/")
+  if dir and dir ~= "" and f:sub(1, #dir):lower() == dir:lower() then
+    f = f:sub(#dir + 1)
+  end
+  local s = q(f):gsub("[\128-\255]", function(c) return string.format("\\%03d", c:byte()) end)
+  return string.format("background = { file = %s, x = %.2f, y = %.2f, width = %.3f, height = %.3f, opacity = %d%s%s },",
+    s, b.x, b.y, b.width, b.height, round(b.opacity), b.angle and string.format(", angle = %.2f", b.angle) or "", b.hidden and ", hidden = true" or "")
+end
+
+-- opt (facultatif) : dir = le dossier du plan, noBackground = sans les images de fond.
+function H.text(home, opt)
+  opt = opt or {}
   H.syncLevel(home)
   local t = {}
   t[#t + 1] = "-- Simplified house plan (homedit). Units: cm, angles: degrees."
@@ -550,6 +613,12 @@ function H.text(home)
   if (home.cadastre or "") ~= "" then
     t[#t + 1] = "  cadastre = " .. q(home.cadastre) .. ","
   end
+  if home.north then
+    t[#t + 1] = "  north = " .. round(home.north) .. ","
+  end
+  if home.roof then
+    t[#t + 1] = "  roof = { shape = " .. q(home.roof.shape) .. ", height = " .. round(home.roof.height) .. ", tiles = " .. q(home.roof.tiles) .. ", thickness = " .. round(home.roof.thickness) .. ", overhang = " .. round(home.roof.overhang or H.ROOF.overhang) .. " },"
+  end
   if home.locked then     -- construction verrouillée (murs, ouvertures)
     t[#t + 1] = "  locked = true,"
   end
@@ -558,6 +627,9 @@ function H.text(home)
   for _, L in ipairs(home.levels) do
     t[#t + 1] = "    {"
     t[#t + 1] = "      name = " .. q(L.name) .. ", elevation = " .. round(L.elevation) .. ", height = " .. round(L.height) .. ","
+    if L.background and not opt.noBackground then
+      t[#t + 1] = "      " .. backgroundText(L.background, opt.dir)
+    end
     H.levelText(L, t, "      ")
     t[#t + 1] = "    },"
   end
@@ -629,13 +701,25 @@ function H.save(home, path)
   if not f then
     return nil, err
   end
-  f:write(H.text(home))
+  f:write(H.text(home, { dir = path:match("^(.*[/\\])") }))
   f:close()
   return true
 end
 
 -- Remet un plan lu en forme (champs manquants, types inconnus).
 local function cleanLevel(p, L)
+  local b = p.background
+  if type(b) == "table" and type(b.file) == "string" and b.file ~= "" then
+    local function n(v, d)
+      v = tonumber(v)
+      return v and v == v and math.abs(v) < 1e7 and v or d
+    end
+    L.background = { file = b.file, x = n(b.x, 0), y = n(b.y, 0), width = math.max(1, n(b.width, 1000)),
+                     height = math.max(1, n(b.height, 1000)), opacity = math.max(10, math.min(100, round(n(b.opacity, 60)))),
+                     hidden = b.hidden == true or nil }
+    local a = 180 - (180 - n(b.angle, 0)) % 360                -- (de -180 à 180)
+    L.background.angle = a ~= 0 and a or nil
+  end
   for _, list in ipairs({ { p.walls, nil }, { p.partitions, true } }) do   -- les cloisons : des murs marqués
     for _, w in ipairs(type(list[1]) == "table" and list[1] or {}) do
       L.walls[#L.walls + 1] = { x1 = round(w.x1), y1 = round(w.y1), x2 = round(w.x2), y2 = round(w.y2),
@@ -696,6 +780,10 @@ local function clean(p)
   if type(p.cadastre) == "string" and p.cadastre ~= "" then
     home.cadastre = p.cadastre
   end
+  home.north = H.north(p.north)
+  if type(p.roof) == "table" then
+    home.roof = H.roof(p.roof.shape, p.roof.height, p.roof.tiles, p.roof.thickness, p.roof.overhang)
+  end
   if p.locked == true then
     home.locked = true
   end
@@ -738,7 +826,14 @@ function H.load(path)
   end
   local src = f:read("a")
   f:close()
-  return H.fromText(src, path:match("[^/\\]+$"))
+  local home, err2 = H.fromText(src, path:match("[^/\\]+$"))
+  for _, L in ipairs(home and home.levels or {}) do       -- (une image du dossier du plan)
+    local b = L.background
+    if b and not b.file:match("^%a:") and not b.file:match("^[/\\]") then
+      b.file = (path:match("^(.*[/\\])") or "") .. b.file
+    end
+  end
+  return home, err2
 end
 
 -- ------------------------------------------------------------

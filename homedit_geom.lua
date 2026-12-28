@@ -29,6 +29,8 @@ return function(S)
       H.markNamed(Z, S.home.rooms)
       nsig, S.dimZ = n, nil                            -- (les cotes sont à refaire)
     end
+    local L = S.home.levels[S.home.current]
+    Z.low = L and S.lowAreas(L, Z) or nil            -- (sous le toit : la part trop basse)
     return Z
   end
 
@@ -162,8 +164,23 @@ return function(S)
     return a, b, c, d
   end
 
-  local function fitView()
+  -- Les limites de ce qui est à l'écran : le plan et son image de fond.
+  local function viewBounds()
     local a, b, c, d = bounds()
+    local g = S.bgVisible() and S.background()
+    if g then
+      local h = S.home
+      if #h.walls + #h.openings + #h.rooms + #(h.furniture or {}) == 0 then
+        return S.bgBox(g)
+      end
+      local x1, y1, x2, y2 = S.bgBox(g)
+      a, b, c, d = math.min(a, x1), math.min(b, y1), math.max(c, x2), math.max(d, y2)
+    end
+    return a, b, c, d
+  end
+
+  local function fitView()
+    local a, b, c, d = viewBounds()
     local w, h = cv.x2 - cv.x1, cv.y2 - cv.y1
     local pad = 60 + (S.VV.extdims and (S.VV.opdims and 174 or 130) or 0)   -- (les cotes extérieures, autour)
     view.z = math.max(0.02, math.min(8, math.min((w - pad) / math.max(1, c - a), (h - pad) / math.max(1, d - b))))
@@ -204,10 +221,13 @@ return function(S)
 
   local function hitTest(x, y, labelOnly)
     local tol = 6 / view.z
-    if S.VV.furniture ~= false and not labelOnly then   -- les objets, au-dessus de tout
-      for i = #S.home.furniture, 1, -1 do
-        if S.furnHit(S.home.furniture[i], x, y, 2 / view.z) then
-          return { kind = "furniture", i = i }
+    if not labelOnly then                               -- les objets, au-dessus de tout
+      for pass = 1, 2 do                             -- (les velux d'abord : ils sont devant les meubles)
+        for i = #S.home.furniture, 1, -1 do
+          local f = S.home.furniture[i]
+          if (f.obj == "divers/velux") == (pass == 1) and S.shown(f, S.VV) and S.furnHit(f, x, y, 2 / view.z) then
+            return { kind = "furniture", i = i }
+          end
         end
       end
     end
@@ -364,6 +384,7 @@ return function(S)
   S.hostOf = hostOf
   S.bounds = bounds
   S.fitView = fitView
+  S.viewBounds = viewBounds
   S.listOf = listOf
   S.objOf = objOf
   S.deepcopy = deepcopy

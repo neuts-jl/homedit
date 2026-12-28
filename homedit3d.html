@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>homedit 3D</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; font:13px system-ui, sans-serif; background:#cfe0ee; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; outline:none; }
+  #bar { position:fixed; left:8px; top:8px; right:8px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;
+         background:rgba(255,255,255,.92); border:1px solid #c5ccd6; border-radius:8px; padding:8px 12px; }
+  #bar b { font-size:14px; }
+  label { display:flex; gap:5px; align-items:center; }
+  #zoom { position:fixed; right:12px; bottom:48px; display:flex; flex-direction:column; gap:6px; }
+  #zoom button { width:44px; height:44px; font-size:24px; border:1px solid #c5ccd6; border-radius:8px; background:rgba(255,255,255,.92); cursor:pointer; touch-action:none; user-select:none; }
+  #help { position:fixed; left:8px; bottom:8px; background:rgba(255,255,255,.85); border-radius:6px; padding:5px 10px; color:#444; }
+  #labels { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+  .lb { position:absolute; transform:translate(-50%,-50%); background:rgba(255,255,255,.8); border-radius:4px;
+        padding:1px 6px; text-align:center; white-space:nowrap; font-size:12px; }
+  .lb small { display:block; color:#667; }
+  #mini { position:fixed; left:12px; bottom:142px; display:none; background:rgba(255,255,255,.93); border:1px solid #c5ccd6;
+          border-radius:8px; cursor:crosshair; touch-action:none; }
+  #err { position:fixed; right:8px; bottom:8px; max-width:50%; color:#a00; background:#fff; border-radius:6px; padding:5px 10px; display:none; }
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0"></canvas>
+<div id="labels"></div>
+<div id="bar">
+  <b id="title">homedit 3D</b>
+  <label><input type="file" id="file" multiple accept=".homedit,.homeditobj,.lua"></label>
+  <label>Niveau <select id="level"></select></label>
+  <label>Coupe des murs <input type="range" id="cut" min="20" max="250" value="250"> <span id="cutv"></span></label>
+  <label><input type="checkbox" id="roof"> Toit</label>
+  <label><input type="checkbox" id="furn" checked> Mobilier</label>
+  <label><input type="checkbox" id="open" checked> Portes ouvertes</label>
+  <label><input type="checkbox" id="names" checked> Noms</label>
+  <label><input type="checkbox" id="walk"> Visite à pied</label>
+  <button id="reset">Recadrer</button>
+  <button id="top">Vue de dessus</button>
+</div>
+<div id="zoom">
+  <button id="zin" title="Zoom avant (touche +)" aria-label="Zoom avant">+</button>
+  <button id="zout" title="Zoom arrière (touche -)" aria-label="Zoom arrière">&minus;</button>
+</div>
+<canvas id="mini" title="Mini-plan : cliquer pour se déplacer dans la maison" aria-label="Mini-plan 2D du niveau visité"></canvas>
+<div id="help"></div>
+<div id="err"></div>
+<svg id="compass" viewBox="-30 -30 60 60" aria-label="Boussole" style="position:fixed;left:12px;bottom:64px;width:68px;height:68px;pointer-events:none">
+  <circle r="28" fill="rgba(255,255,255,.9)" stroke="#c5cbd3"/>
+  <g id="needle"><path d="M0 -15 L5 0 L-5 0 Z" fill="#c0392b"/><path d="M0 15 L5 0 L-5 0 Z" fill="#8c94a0"/><text y="-17" text-anchor="middle" font-size="10" font-weight="bold" font-family="Segoe UI, sans-serif" fill="#222">N</text></g>
+</svg>
+<script>
+"use strict";
+const DEMO = "-- Simplified house plan (homedit). Units: cm, angles: degrees.\n-- Rooms are the areas closed by the walls: a room only names the area it lies in.\n-- Levels: elevation = height of the floor above the ground floor (negative: basement, cellar).\nreturn {\n  name = \"House demo - Provence\",\n  wallThickness = 30,\n  partitionThickness = 7,\n  owner = \"Demo\",\n  address = \"Aix-en-Provence (13)\",\n  current = 1,\n  levels = {\n    {\n      name = \"Ground floor\", elevation = 0, height = 250,\n      walls = {\n        { x1 = 85, y1 = 100, x2 = 915, y2 = 100, thickness = 30 },\n        { x1 = 85, y1 = 950, x2 = 915, y2 = 950, thickness = 30 },\n        { x1 = 100, y1 = 100, x2 = 100, y2 = 950, thickness = 30 },\n        { x1 = 900, y1 = 100, x2 = 900, y2 = 950, thickness = 30 },\n      },\n      partitions = {\n        { x1 = 305, y1 = 115, x2 = 305, y2 = 320, thickness = 7 },\n        { x1 = 115, y1 = 320, x2 = 458, y2 = 320, thickness = 7 },\n        { x1 = 455, y1 = 115, x2 = 455, y2 = 470, thickness = 7 },\n        { x1 = 452, y1 = 470, x2 = 658, y2 = 470, thickness = 7 },\n        { x1 = 655, y1 = 115, x2 = 655, y2 = 470, thickness = 7 },\n      },\n      openings = {\n        { type = \"entrance\", x = 507, y = 100, angle = 0, width = 90, height = 215, elevation = 0, leaves = 1, flipH = true, flipV = false },\n        { type = \"door\", x = 100, y = 220, angle = 270, width = 83, height = 215, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"window\", x = 380, y = 100, angle = 0, width = 50, height = 70, elevation = 145, leaves = 1, flipH = false, flipV = false },\n        { type = \"window\", x = 779, y = 100, angle = 0, width = 100, height = 105, elevation = 110, leaves = 2, flipH = false, flipV = false },\n        { type = \"window\", x = 100, y = 420, angle = 270, width = 100, height = 125, elevation = 95, leaves = 2, flipH = false, flipV = false },\n        { type = \"window\", x = 900, y = 720, angle = 90, width = 120, height = 125, elevation = 95, leaves = 2, flipH = false, flipV = false },\n        { type = \"frenchdoor\", x = 300, y = 950, angle = 0, width = 180, height = 215, elevation = 0, leaves = 2, flipH = false, flipV = true },\n        { type = \"frenchdoor\", x = 700, y = 950, angle = 0, width = 180, height = 215, elevation = 0, leaves = 2, flipH = false, flipV = true },\n        { type = \"door\", x = 260, y = 320, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 455, y = 220, angle = 90, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 507, y = 470, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n      },\n      rooms = {\n        { name = \"Utility room\", x = 210, y = 230 },  -- 3,76 m²\n        { name = \"WC\", x = 400, y = 220 },  -- 2,88 m²\n        { name = \"Entrance hall\", x = 510, y = 420 },  -- 6,78 m²\n        { name = \"Living / Dining / Kitchen\", x = 560, y = 860 },  -- 48,70 m²\n      },\n      furniture = {\n        { obj = \"divers/escalier\", name = \"Stairs 15 risers\", x = 607, y = 294, angle = 180, width = 88, depth = 352 },\n        { obj = \"sdb/lave_linge\", name = \"Washer\", x = 150, y = 145, angle = 0, width = 60, depth = 60 },\n        { obj = \"sdb/seche_linge\", name = \"Dryer\", x = 211, y = 145, angle = 0, width = 60, depth = 60 },\n        { obj = \"divers/ballon\", name = \"Heat-pump water heater\", x = 271, y = 145, angle = 0, width = 60, depth = 60 },\n        { obj = \"divers/pac\", name = \"Heat pump (indoor unit)\", x = 150, y = 299, angle = 180, width = 50, depth = 35 },\n        { obj = \"wc/wc\", name = \"Toilet\", x = 340, y = 148, angle = 0, width = 40, depth = 65 },\n        { obj = \"wc/lave_mains\", name = \"Hand basin\", x = 321, y = 270, angle = 270, width = 40, depth = 25 },\n        { obj = \"cuisine/frigo\", name = \"Refrigerator\", x = 689, y = 148, angle = 0, width = 60, depth = 65 },\n        { obj = \"cuisine/evier2\", name = \"Sink, 2 bowls\", x = 779, y = 145, angle = 0, width = 120, depth = 60 },\n        { obj = \"cuisine/lave_vaisselle\", name = \"Dishwasher\", x = 855, y = 205, angle = 90, width = 60, depth = 60 },\n        { obj = \"cuisine/meuble_bas60\", name = \"Base cabinet 60\", x = 855, y = 265, angle = 90, width = 60, depth = 60 },\n        { obj = \"cuisine/plaque\", name = \"Induction hob\", x = 855, y = 325, angle = 90, width = 60, depth = 60 },\n        { obj = \"cuisine/meuble_bas60\", name = \"Base cabinet 60\", x = 855, y = 385, angle = 90, width = 60, depth = 60 },\n        { obj = \"cuisine/colonne\", name = \"Oven column\", x = 855, y = 445, angle = 90, width = 60, depth = 60 },\n        { obj = \"sejour/table6\", name = \"Dining table 6\", x = 720, y = 640, angle = 0, width = 180, depth = 200 },\n        { obj = \"sejour/canape3\", name = \"Sofa, 3 seats\", x = 440, y = 700, angle = 90, width = 210, depth = 90 },\n        { obj = \"sejour/table_basse\", name = \"Coffee table\", x = 330, y = 700, angle = 90, width = 110, depth = 60 },\n        { obj = \"sejour/meuble_tv\", name = \"TV unit\", x = 138, y = 700, angle = 270, width = 180, depth = 45 },\n        { obj = \"sejour/fauteuil\", name = \"Armchair\", x = 330, y = 545, angle = 0, width = 85, depth = 85 },\n        { obj = \"sejour/biblio\", name = \"Bookcase\", x = 390, y = 341, angle = 0, width = 100, depth = 35 },\n        { obj = \"divers/poele\", name = \"Wood stove\", x = 165, y = 354, angle = 0, width = 60, depth = 60 },\n        { obj = \"sejour/plante\", name = \"Olive tree (pot)\", x = 855, y = 905, angle = 0, width = 50, depth = 50 },\n      },\n    },\n    {\n      name = \"First floor\", elevation = 270, height = 250,\n      walls = {\n        { x1 = 85, y1 = 100, x2 = 915, y2 = 100, thickness = 30 },\n        { x1 = 85, y1 = 950, x2 = 915, y2 = 950, thickness = 30 },\n        { x1 = 100, y1 = 100, x2 = 100, y2 = 950, thickness = 30 },\n        { x1 = 900, y1 = 100, x2 = 900, y2 = 950, thickness = 30 },\n      },\n      partitions = {\n        { x1 = 115, y1 = 470, x2 = 564, y2 = 470, thickness = 7 },\n        { x1 = 652, y1 = 470, x2 = 885, y2 = 470, thickness = 7 },\n        { x1 = 455, y1 = 115, x2 = 455, y2 = 470, thickness = 7 },\n        { x1 = 455, y1 = 270, x2 = 560, y2 = 270, thickness = 7 },\n        { x1 = 560, y1 = 115, x2 = 560, y2 = 470, thickness = 7 },\n        { x1 = 655, y1 = 115, x2 = 655, y2 = 470, thickness = 7 },\n        { x1 = 360, y1 = 470, x2 = 360, y2 = 580, thickness = 7 },\n        { x1 = 357, y1 = 580, x2 = 885, y2 = 580, thickness = 7 },\n        { x1 = 500, y1 = 580, x2 = 500, y2 = 935, thickness = 7 },\n        { x1 = 770, y1 = 470, x2 = 770, y2 = 580, thickness = 7 },\n      },\n      openings = {\n        { type = \"window\", x = 100, y = 290, angle = 270, width = 100, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = false },\n        { type = \"window\", x = 607, y = 100, angle = 0, width = 60, height = 90, elevation = 130, leaves = 1, flipH = false, flipV = false },\n        { type = \"window\", x = 780, y = 100, angle = 0, width = 60, height = 75, elevation = 150, leaves = 1, flipH = false, flipV = false },\n        { type = \"window\", x = 300, y = 950, angle = 0, width = 120, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = true },\n        { type = \"window\", x = 100, y = 625, angle = 270, width = 80, height = 115, elevation = 100, leaves = 1, flipH = false, flipV = false },\n        { type = \"window\", x = 690, y = 950, angle = 0, width = 120, height = 125, elevation = 100, leaves = 2, flipH = false, flipV = true },\n        { type = \"window\", x = 900, y = 630, angle = 90, width = 80, height = 115, elevation = 100, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 410, y = 470, angle = 180, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 455, y = 190, angle = 90, width = 63, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false, sliding = true },\n        { type = \"door\", x = 507, y = 470, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 715, y = 470, angle = 180, width = 73, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 770, y = 525, angle = 90, width = 63, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false, sliding = true },\n        { type = \"door\", x = 430, y = 580, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = false, flipV = false },\n        { type = \"door\", x = 550, y = 580, angle = 0, width = 83, height = 204, elevation = 0, leaves = 1, flipH = true, flipV = false },\n      },\n      rooms = {\n        { name = \"Bedroom 1\", x = 300, y = 360 },  -- 11,83 m²\n        { name = \"Wardrobe\", x = 507, y = 190 },  -- 1,48 m²\n        { name = \"WC\", x = 507, y = 400 },  -- 1,89 m²\n        { name = \"Landing\", x = 600, y = 525 },  -- 7,31 m²\n        { name = \"Shower room\", x = 780, y = 400 },  -- 7,96 m²\n        { name = \"Linen\", x = 827, y = 525 },  -- 1,15 m²\n        { name = \"Bedroom 2\", x = 300, y = 620 },  -- 16,07 m²\n        { name = \"Bedroom 3\", x = 650, y = 620 },  -- 13,41 m²\n      },\n      furniture = {\n        { obj = \"divers/tremie\", name = \"Stairwell (void)\", x = 607, y = 294, angle = 180, width = 88, depth = 352 },\n        { obj = \"chambre/lit140\", name = \"Bed 140 x 190\", x = 285, y = 210, angle = 0, width = 140, depth = 190 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 191, y = 135, angle = 0, width = 45, depth = 40 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 378, y = 135, angle = 0, width = 45, depth = 40 },\n        { obj = \"chambre/bureau\", name = \"Desk\", x = 200, y = 436, angle = 180, width = 120, depth = 60 },\n        { obj = \"chambre/chaise_bureau\", name = \"Office chair\", x = 200, y = 378, angle = 180, width = 55, depth = 55 },\n        { obj = \"chambre/lit160\", name = \"Bed 160 x 200\", x = 215, y = 760, angle = 270, width = 160, depth = 200 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 135, y = 657, angle = 270, width = 45, depth = 40 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 135, y = 863, angle = 270, width = 45, depth = 40 },\n        { obj = \"chambre/dressing\", name = \"Walk-in closet 200\", x = 220, y = 504, angle = 0, width = 200, depth = 60 },\n        { obj = \"chambre/commode\", name = \"Dresser\", x = 420, y = 910, angle = 180, width = 100, depth = 50 },\n        { obj = \"chambre/lit160\", name = \"Bed 160 x 200\", x = 785, y = 760, angle = 90, width = 160, depth = 200 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 865, y = 657, angle = 90, width = 45, depth = 40 },\n        { obj = \"chambre/chevet\", name = \"Nightstand\", x = 865, y = 863, angle = 90, width = 45, depth = 40 },\n        { obj = \"chambre/armoire2\", name = \"Wardrobe, 2 doors\", x = 534, y = 780, angle = 270, width = 100, depth = 60 },\n        { obj = \"sdb/douche_italienne\", name = \"Walk-in shower 140 x 90\", x = 815, y = 160, angle = 0, width = 140, depth = 90 },\n        { obj = \"sdb/double_vasque\", name = \"Double vanity 120\", x = 684, y = 260, angle = 270, width = 120, depth = 50 },\n        { obj = \"sdb/colonne_sdb\", name = \"Storage column\", x = 676, y = 350, angle = 270, width = 40, depth = 35 },\n        { obj = \"sdb/seche_serviettes\", name = \"Towel warmer\", x = 880, y = 330, angle = 90, width = 50, depth = 10 },\n        { obj = \"wc/wc_suspendu\", name = \"Wall-hung toilet\", x = 507, y = 301, angle = 0, width = 37, depth = 55 },\n      },\n    },\n  },\n}\n";
+const LIBSRC = {"bureau":"-- Objets 2D de homedit : le bureau (format : voir sejour.homeditobj).\nreturn {\n  name = \"Bureau\",\n  order = 7,\n  objects = {\n    { id = \"bureau160\", name = \"Bureau 160\", width = 160, depth = 80, color = \"#CFAE84\", shapes = {\n      { \"rect\", 0, 0, 160, 80, r = 2, fill = true },\n      { \"rect\", 55, 8, 105, 20, fill = \"#2B2F3A\" },\n      { \"rect\", 0, 0, 40, 80, fill = \"#B8915F\" },\n      { \"line\", 0, 27, 40, 27 }, { \"line\", 0, 53, 40, 53 },\n    } },\n    { id = \"bureau_angle\", name = \"Bureau d\u0027angle\", width = 160, depth = 140, color = \"#CFAE84\", shapes = {\n      { \"poly\", 0, 0, 160, 0, 160, 60, 60, 60, 60, 140, 0, 140, fill = true },\n      { \"rect\", 60, 8, 110, 20, fill = \"#2B2F3A\" },\n      { \"line\", 60, 0, 60, 60 },\n    } },\n    { id = \"caisson\", name = \"Caisson à tiroirs\", width = 40, depth = 55, color = \"#B8915F\", shapes = {\n      { \"rect\", 0, 0, 40, 55, r = 2, fill = true },\n      { \"line\", 0, 18, 40, 18 }, { \"line\", 0, 36, 40, 36 },\n    } },\n    { id = \"fauteuil_direction\", name = \"Fauteuil de direction\", width = 65, depth = 65, color = \"#2F3A46\", shapes = {\n      { \"circle\", 32.5, 32.5, 31, fill = true },\n      { \"rect\", 8, 4, 57, 18, r = 5, fill = \"#1E252D\" },\n      { \"rect\", 2, 22, 10, 50, r = 3, fill = \"#1E252D\" }, { \"rect\", 55, 22, 63, 50, r = 3, fill = \"#1E252D\" },\n    } },\n    { id = \"classeur\", name = \"Classeur\", width = 45, depth = 60, color = \"#9AA7B2\", shapes = {\n      { \"rect\", 0, 0, 45, 60, fill = true },\n      { \"line\", 0, 20, 45, 20 }, { \"line\", 0, 40, 45, 40 },\n      { \"line\", 15, 10, 30, 10 }, { \"line\", 15, 30, 30, 30 }, { \"line\", 15, 50, 30, 50 },\n    } },\n    { id = \"table_reunion\", name = \"Table de réunion\", width = 240, depth = 100, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 240, 100, r = 12, fill = true },\n      { \"rect\", 10, 10, 230, 90, r = 8, fill = \"#E9D6B8\" },\n    } },\n    { id = \"chaise_visiteur\", name = \"Chaise visiteur\", width = 45, depth = 45, color = \"#4F7DB3\", shapes = {\n      { \"rect\", 0, 0, 45, 45, r = 6, fill = true },\n      { \"rect\", 4, 2, 41, 10, r = 3, fill = \"#36597F\" },\n    } },\n    { id = \"etagere_bureau\", name = \"Étagère\", width = 120, depth = 30, color = \"#9C6B45\", shapes = {\n      { \"rect\", 0, 0, 120, 30, fill = true },\n      { \"line\", 40, 0, 40, 30 }, { \"line\", 80, 0, 80, 30 },\n      { \"rect\", 4, 4, 18, 26, fill = \"#D9534F\", stroke = false }, { \"rect\", 46, 4, 66, 26, fill = \"#5B9BD5\", stroke = false },\n      { \"rect\", 86, 4, 110, 26, fill = \"#F2C14E\", stroke = false },\n    } },\n    { id = \"imprimante\", name = \"Imprimante\", width = 45, depth = 40, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 45, 40, r = 3, fill = true },\n      { \"rect\", 8, 6, 37, 16, fill = \"#FFFFFF\" },\n      { \"circle\", 38, 30, 2, fill = \"#7DB86A\" },\n    } },\n  },\n}\n","chambre":"-- Objets 2D de homedit : la chambre (format : voir sejour.homeditobj).\nreturn {\n  name = \"Chambre\",\n  order = 3,\n  objects = {\n    { id = \"lit140\", name = \"Lit 140 × 190\", width = 140, depth = 190, color = \"#A9CBEA\", shapes = {\n      { \"rect\", 0, 0, 140, 190, r = 4, fill = \"#F6F1E7\" },\n      { \"poly\", 0, 55, 40, 75, 140, 75, 140, 190, 0, 190, fill = true },\n      { \"rect\", 0, 0, 140, 6, fill = \"#8C6A4F\" },\n      { \"rect\", 10, 12, 65, 40, r = 8, fill = \"#FFFFFF\" }, { \"rect\", 75, 12, 130, 40, r = 8, fill = \"#FFFFFF\" },\n      { \"line\", 0, 55, 140, 55 },\n    } },\n    { id = \"lit160\", name = \"Lit 160 × 200\", width = 160, depth = 200, color = \"#E8A0B4\", shapes = {\n      { \"rect\", 0, 0, 160, 200, r = 4, fill = \"#F6F1E7\" },\n      { \"poly\", 0, 55, 45, 75, 160, 75, 160, 200, 0, 200, fill = true },\n      { \"rect\", 0, 0, 160, 6, fill = \"#8C6A4F\" },\n      { \"rect\", 10, 12, 75, 40, r = 8, fill = \"#FFFFFF\" }, { \"rect\", 85, 12, 150, 40, r = 8, fill = \"#FFFFFF\" },\n      { \"line\", 0, 55, 160, 55 },\n    } },\n    { id = \"lit180\", name = \"Lit 180 × 200\", width = 180, depth = 200, color = \"#B7A6D9\", shapes = {\n      { \"rect\", 0, 0, 180, 200, r = 4, fill = \"#F6F1E7\" },\n      { \"poly\", 0, 55, 50, 75, 180, 75, 180, 200, 0, 200, fill = true },\n      { \"rect\", 0, 0, 180, 6, fill = \"#8C6A4F\" },\n      { \"rect\", 10, 12, 85, 40, r = 8, fill = \"#FFFFFF\" }, { \"rect\", 95, 12, 170, 40, r = 8, fill = \"#FFFFFF\" },\n      { \"line\", 0, 55, 180, 55 },\n    } },\n    { id = \"lit90\", name = \"Lit 90 × 190\", width = 90, depth = 190, color = \"#9FD3A8\", shapes = {\n      { \"rect\", 0, 0, 90, 190, r = 4, fill = \"#F6F1E7\" },\n      { \"poly\", 0, 55, 30, 75, 90, 75, 90, 190, 0, 190, fill = true },\n      { \"rect\", 0, 0, 90, 6, fill = \"#8C6A4F\" },\n      { \"rect\", 12, 12, 78, 40, r = 8, fill = \"#FFFFFF\" },\n      { \"line\", 0, 55, 90, 55 },\n    } },\n    { id = \"lit_bebe\", name = \"Lit bébé 60 × 120\", width = 60, depth = 120, color = \"#F4C6D6\", shapes = {\n      { \"rect\", 0, 0, 60, 120, fill = \"#E8D3B8\" },\n      { \"rect\", 4, 4, 56, 116, fill = true },\n      { \"line\", 4, 20, 56, 20 }, { \"line\", 4, 100, 56, 100 },\n      { \"circle\", 30, 60, 6, fill = \"#F2C14E\" },\n    } },\n    { id = \"chevet\", name = \"Table de chevet\", width = 45, depth = 40, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 45, 40, r = 3, fill = true },\n      { \"circle\", 22.5, 20, 8, fill = \"#FFE08A\" },\n    } },\n    { id = \"armoire2\", name = \"Armoire 2 portes\", width = 100, depth = 60, color = \"#D8BE9C\", shapes = {\n      { \"rect\", 0, 0, 100, 60, fill = true },\n      { \"line\", 4, 30, 96, 30, w = 2 },\n      { \"line\", 20, 22, 20, 38 }, { \"line\", 40, 22, 40, 38 }, { \"line\", 60, 22, 60, 38 }, { \"line\", 80, 22, 80, 38 },\n      { \"line\", 50, 54, 50, 60 },\n    } },\n    { id = \"armoire3\", name = \"Armoire 3 portes\", width = 150, depth = 60, color = \"#D8BE9C\", shapes = {\n      { \"rect\", 0, 0, 150, 60, fill = true },\n      { \"line\", 4, 30, 146, 30, w = 2 },\n      { \"line\", 25, 22, 25, 38 }, { \"line\", 50, 22, 50, 38 }, { \"line\", 75, 22, 75, 38 },\n      { \"line\", 100, 22, 100, 38 }, { \"line\", 125, 22, 125, 38 },\n      { \"line\", 50, 54, 50, 60 }, { \"line\", 100, 54, 100, 60 },\n    } },\n    { id = \"dressing\", name = \"Placard / dressing 200\", width = 200, depth = 60, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 200, 60, fill = true },\n      { \"line\", 4, 30, 196, 30, w = 2 },\n      { \"line\", 0, 54, 100, 54 }, { \"line\", 100, 57, 200, 57 },\n    } },\n    { id = \"commode\", name = \"Commode\", width = 100, depth = 50, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 100, 50, fill = true },\n      { \"line\", 0, 44, 100, 44 },\n      { \"circle\", 80, 22, 7, fill = \"#E8A0B4\" },\n    } },\n    { id = \"bureau\", name = \"Bureau\", width = 120, depth = 60, color = \"#CFAE84\", shapes = {\n      { \"rect\", 0, 0, 120, 60, r = 2, fill = true },\n      { \"rect\", 80, 0, 120, 60, fill = \"#B8915F\" },\n      { \"rect\", 25, 6, 65, 12, fill = \"#2B2F3A\" },\n    } },\n    { id = \"chaise_bureau\", name = \"Chaise de bureau\", width = 55, depth = 55, color = \"#4F7DB3\", shapes = {\n      { \"circle\", 27.5, 27.5, 27, fill = true },\n      { \"rect\", 8, 2, 47, 12, r = 4, fill = \"#36597F\" },\n    } },\n    { id = \"porte_placard_coul2\", name = \"Porte de placard coulissante 2 vantaux\", width = 160, depth = 8, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 84, 4, fill = true },\n      { \"rect\", 76, 4, 160, 8, fill = \"#EDDDC4\" },\n    } },\n    { id = \"porte_placard_coul3\", name = \"Porte de placard coulissante 3 vantaux\", width = 240, depth = 8, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 84, 3, fill = true },\n      { \"rect\", 78, 2.5, 162, 5.5, fill = \"#EDDDC4\" },\n      { \"rect\", 156, 5, 240, 8, fill = true },\n    } },\n    { id = \"porte_placard_battante\", name = \"Porte de placard battante\", width = 80, depth = 80, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 80, 4, fill = true },\n      { \"line\", 0, 4, 0, 80, w = 2 },\n      { \"arc\", 0, 4, 76, 0, 90 },\n    } },\n    { id = \"porte_placard_battante2\", name = \"Porte de placard battante 2 vantaux\", width = 160, depth = 80, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 160, 4, fill = true },\n      { \"line\", 0, 4, 0, 80, w = 2 }, { \"line\", 160, 4, 160, 80, w = 2 },\n      { \"arc\", 0, 4, 76, 0, 90 }, { \"arc\", 160, 4, 76, 90, 180 },\n    } },\n    { id = \"porte_placard_pliante\", name = \"Porte de placard pliante\", width = 80, depth = 12, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 80, 2, fill = true },\n      { \"poly\", 0, 2, 10, 12, 20, 2, 30, 12, 40, 2, 50, 12, 60, 2, 70, 12, 80, 2, open = true, w = 2 },\n    } },\n    { id = \"lit_superpose\", name = \"Lits superposés 90 × 190\", width = 100, depth = 190, color = \"#9FD3A8\", shapes = {\n      { \"rect\", 0, 0, 90, 190, r = 4, fill = \"#F6F1E7\" },\n      { \"rect\", 0, 0, 90, 6, fill = \"#8C6A4F\" },\n      { \"rect\", 12, 12, 78, 40, r = 8, fill = \"#FFFFFF\" },\n      { \"line\", 0, 55, 90, 55 },\n      { \"line\", 94, 60, 94, 170, w = 2 }, { \"line\", 90, 80, 98, 80 }, { \"line\", 90, 100, 98, 100 },\n      { \"line\", 90, 120, 98, 120 }, { \"line\", 90, 140, 98, 140 }, { \"line\", 90, 160, 98, 160 },\n    } },\n    { id = \"coiffeuse\", name = \"Coiffeuse\", width = 100, depth = 45, color = \"#E8D3B8\", shapes = {\n      { \"rect\", 0, 0, 100, 45, r = 3, fill = true },\n      { \"rect\", 30, 4, 70, 12, fill = \"#DCEBF5\" },\n      { \"line\", 0, 38, 100, 38 }, { \"line\", 50, 38, 50, 45 },\n    } },\n    { id = \"banc_lit\", name = \"Banquette de pied de lit\", width = 120, depth = 40, color = \"#B7A6D9\", shapes = {\n      { \"rect\", 0, 0, 120, 40, r = 6, fill = true },\n      { \"rect\", 6, 6, 114, 34, r = 4, fill = \"#D3C8E8\" },\n    } },\n    { id = \"penderie_ouverte\", name = \"Penderie ouverte\", width = 150, depth = 50, color = \"#E2CFB2\", shapes = {\n      { \"rect\", 0, 0, 150, 50, fill = true },\n      { \"line\", 4, 25, 146, 25, w = 2 },\n      { \"line\", 20, 15, 20, 35 }, { \"line\", 40, 15, 40, 35 }, { \"line\", 60, 15, 60, 35 },\n      { \"line\", 80, 15, 80, 35 }, { \"line\", 100, 15, 100, 35 }, { \"line\", 120, 15, 120, 35 },\n    } },\n    { id = \"tapis\", name = \"Tapis\", width = 200, depth = 300, color = \"#C9B8D9\", shapes = {\n      { \"rect\", 0, 0, 200, 300, r = 6, fill = true },\n      { \"rect\", 12, 12, 188, 288, r = 4, fill = \"#E4D9EE\" },\n      { \"rect\", 24, 24, 176, 276, r = 2, fill = \"#C9B8D9\" },\n    } },\n    { id = \"berceau\", name = \"Berceau\", width = 50, depth = 90, color = \"#F4C6D6\", shapes = {\n      { \"rect\", 0, 0, 50, 90, r = 8, fill = true },\n      { \"rect\", 5, 5, 45, 85, r = 6, fill = \"#FFFFFF\" },\n      { \"line\", 5, 25, 45, 25 },\n    } },\n    { id = \"table_langer\", name = \"Table à langer\", width = 80, depth = 60, color = \"#E8D3B8\", shapes = {\n      { \"rect\", 0, 0, 80, 60, r = 3, fill = true },\n      { \"rect\", 6, 6, 74, 40, r = 6, fill = \"#FFE9F0\" },\n      { \"line\", 0, 52, 80, 52 },\n    } },\n  },\n}\n","cuisine":"-- Objets 2D de homedit : la cuisine (format : voir sejour.homeditobj).\nreturn {\n  name = \"Cuisine\",\n  order = 2,\n  objects = {\n    { id = \"meuble_bas60\", name = \"Meuble bas 60\", width = 60, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"line\", 0, 55, 60, 55 },\n    } },\n    { id = \"meuble_bas120\", name = \"Meuble bas 120\", width = 120, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 120, 60, fill = true },\n      { \"line\", 60, 0, 60, 55 }, { \"line\", 0, 55, 120, 55 },\n    } },\n    { id = \"evier\", name = \"Évier 1 bac + égouttoir\", width = 120, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 120, 60, fill = true },\n      { \"rect\", 8, 8, 56, 52, r = 6, fill = \"#BFD8EA\" },\n      { \"circle\", 32, 30, 3, fill = \"#7A8794\" },\n      { \"rect\", 64, 8, 112, 52, r = 3, fill = \"#D6DEE5\" },\n      { \"line\", 72, 14, 72, 46 }, { \"line\", 80, 14, 80, 46 }, { \"line\", 88, 14, 88, 46 },\n      { \"line\", 96, 14, 96, 46 }, { \"line\", 104, 14, 104, 46 },\n      { \"circle\", 32, 4, 2, fill = \"#7A8794\" },\n    } },\n    { id = \"evier2\", name = \"Évier 2 bacs\", width = 120, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 120, 60, fill = true },\n      { \"rect\", 8, 8, 58, 52, r = 6, fill = \"#BFD8EA\" },\n      { \"rect\", 62, 8, 112, 52, r = 6, fill = \"#BFD8EA\" },\n      { \"circle\", 33, 30, 3, fill = \"#7A8794\" }, { \"circle\", 87, 30, 3, fill = \"#7A8794\" },\n      { \"circle\", 60, 4, 2, fill = \"#7A8794\" },\n    } },\n    { id = \"plaque\", name = \"Plaque de cuisson\", width = 60, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"rect\", 4, 4, 56, 56, r = 3, fill = \"#2B2F3A\", stroke = false },\n      { \"circle\", 18, 18, 10, fill = \"#C0392B\" }, { \"circle\", 42, 18, 8, fill = \"#8E3B33\" },\n      { \"circle\", 18, 42, 8, fill = \"#8E3B33\" }, { \"circle\", 42, 42, 10, fill = \"#C0392B\" },\n    } },\n    { id = \"four\", name = \"Four / meuble four\", width = 60, depth = 60, color = \"#D9DDE2\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"rect\", 8, 30, 52, 54, r = 2, fill = \"#2B2F3A\" },\n      { \"line\", 12, 26, 48, 26, w = 2 },\n    } },\n    { id = \"frigo\", name = \"Réfrigérateur\", width = 60, depth = 65, color = \"#EAF4FB\", shapes = {\n      { \"rect\", 0, 0, 60, 65, fill = true },\n      { \"rect\", 4, 4, 56, 58, fill = \"#D2E8F7\" },\n      { \"line\", 4, 4, 56, 58 }, { \"line\", 56, 4, 4, 58 },\n    } },\n    { id = \"frigo_us\", name = \"Réfrigérateur américain\", width = 90, depth = 70, color = \"#D5DBE1\", shapes = {\n      { \"rect\", 0, 0, 90, 70, fill = true },\n      { \"rect\", 4, 4, 86, 62, fill = \"#BCC6D0\" },\n      { \"line\", 45, 4, 45, 62 },\n      { \"line\", 4, 4, 86, 62 }, { \"line\", 86, 4, 4, 62 },\n    } },\n    { id = \"lave_vaisselle\", name = \"Lave-vaisselle\", width = 60, depth = 60, color = \"#DDE3EA\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"rect\", 6, 6, 54, 54, fill = \"#BFD8EA\" },\n      { \"line\", 6, 6, 54, 54 }, { \"line\", 54, 6, 6, 54 },\n    } },\n    { id = \"hotte\", name = \"Hotte (au-dessus)\", width = 60, depth = 50, color = \"#C9D1D9\", shapes = {\n      { \"poly\", 0, 0, 60, 0, 60, 50, 0, 50, fill = true },\n      { \"poly\", 0, 50, 22, 0, open = true }, { \"poly\", 60, 50, 38, 0, open = true },\n    } },\n    { id = \"ilot\", name = \"Îlot central\", width = 180, depth = 90, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 180, 90, r = 4, fill = true },\n      { \"rect\", 6, 6, 174, 84, r = 2, fill = \"#F1E6D2\" },\n      { \"circle\", 40, 45, 10, fill = \"#F28C28\" }, { \"circle\", 55, 52, 7, fill = \"#7DB86A\" },\n    } },\n    { id = \"colonne\", name = \"Colonne (placard)\", width = 60, depth = 60, color = \"#E9D8B4\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"line\", 0, 0, 60, 60 },\n    } },\n    { id = \"tabouret\", name = \"Tabouret haut\", width = 40, depth = 40, color = \"#D9534F\", shapes = {\n      { \"circle\", 20, 20, 18, fill = true },\n      { \"circle\", 20, 20, 8, fill = \"#B33A36\" },\n    } },\n    { id = \"cuisiniere\", name = \"Cuisinière\", width = 60, depth = 60, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"circle\", 17, 17, 9 }, { \"circle\", 43, 17, 7 }, { \"circle\", 17, 43, 7 }, { \"circle\", 43, 43, 9 },\n      { \"rect\", 15, 56, 45, 60, fill = \"#5B6770\" },\n    } },\n    { id = \"congelateur\", name = \"Congélateur\", width = 60, depth = 65, color = \"#F2F4F7\", shapes = {\n      { \"rect\", 0, 0, 60, 65, r = 2, fill = true },\n      { \"line\", 0, 55, 60, 55 }, { \"line\", 10, 50, 50, 50 },\n      { \"line\", 0, 0, 60, 65 },\n    } },\n    { id = \"cave_vin\", name = \"Cave à vin\", width = 60, depth = 60, color = \"#D8DEE4\", shapes = {\n      { \"rect\", 0, 0, 60, 60, r = 2, fill = true },\n      { \"rect\", 6, 6, 54, 54, fill = \"#7B3F5C\" },\n      { \"line\", 6, 22, 54, 22 }, { \"line\", 6, 38, 54, 38 },\n    } },\n    { id = \"micro_ondes\", name = \"Four à micro-ondes\", width = 45, depth = 35, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 45, 35, r = 2, fill = true },\n      { \"rect\", 4, 6, 30, 31, fill = \"#3A4750\" },\n      { \"circle\", 38, 12, 3 }, { \"circle\", 38, 24, 3 },\n    } },\n    { id = \"meuble_angle\", name = \"Meuble d\u0027angle\", width = 90, depth = 90, color = \"#E9D8B4\", shapes = {\n      { \"poly\", 0, 0, 90, 0, 90, 60, 60, 60, 60, 90, 0, 90, fill = true },\n      { \"line\", 0, 0, 60, 60 }, { \"line\", 60, 60, 90, 60 }, { \"line\", 60, 60, 60, 90 },\n    } },\n    { id = \"comptoir_bar\", name = \"Comptoir de bar\", width = 150, depth = 50, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 150, 50, r = 3, fill = true },\n      { \"rect\", 4, 4, 146, 46, r = 2, fill = \"#EBD9BD\" },\n    } },\n    { id = \"poubelle\", name = \"Poubelle\", width = 35, depth = 35, color = \"#8E9AA5\", shapes = {\n      { \"circle\", 17.5, 17.5, 17.5, fill = true },\n      { \"circle\", 17.5, 17.5, 12 },\n    } },\n    { id = \"table_cuisine\", name = \"Table de cuisine\", width = 120, depth = 70, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 120, 70, r = 3, fill = true },\n      { \"rect\", 6, 6, 114, 64, r = 2, fill = \"#F1E6D2\" },\n    } },\n    { id = \"meuble_haut\", name = \"Meuble haut\", width = 60, depth = 35, color = \"#F1E6D2\", shapes = {\n      { \"rect\", 0, 0, 60, 35, fill = true },\n      { \"line\", 0, 0, 60, 35 }, { \"line\", 60, 0, 0, 35 },\n    } },\n  },\n}\n","divers":"-- Objets 2D de homedit : entrée, escaliers, technique, garage (format : voir sejour.homeditobj).\nreturn {\n  name = \"Divers\",\n  order = 6,\n  objects = {\n    { id = \"escalier\", name = \"Escalier droit\", width = 90, depth = 300, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 90, 300, fill = true },\n      { \"line\", 0, 25, 90, 25 }, { \"line\", 0, 50, 90, 50 }, { \"line\", 0, 75, 90, 75 },\n      { \"line\", 0, 100, 90, 100 }, { \"line\", 0, 125, 90, 125 }, { \"line\", 0, 150, 90, 150 },\n      { \"line\", 0, 175, 90, 175 }, { \"line\", 0, 200, 90, 200 }, { \"line\", 0, 225, 90, 225 },\n      { \"line\", 0, 250, 90, 250 }, { \"line\", 0, 275, 90, 275 },\n      { \"line\", 45, 290, 45, 18, w = 2 }, { \"poly\", 37, 30, 45, 12, 53, 30, fill = \"#C0392B\" },\n    } },\n    { id = \"escalier_quart\", name = \"Escalier quart tournant\", width = 190, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 90, 0, 90, 100, 190, 100, 190, 190, 0, 190, fill = true },\n      { \"line\", 0, 25, 90, 25 }, { \"line\", 0, 50, 90, 50 }, { \"line\", 0, 75, 90, 75 },\n      { \"line\", 0, 100, 90, 100 }, { \"line\", 90, 100, 0, 190 }, { \"line\", 90, 100, 45, 190 },\n      { \"line\", 90, 100, 90, 190 }, { \"line\", 115, 100, 115, 190 }, { \"line\", 140, 100, 140, 190 },\n      { \"line\", 165, 100, 165, 190 },\n      { \"poly\", 45, 10, 45, 145, 180, 145, open = true, w = 2 },\n      { \"poly\", 168, 137, 184, 145, 168, 153, fill = \"#C0392B\" },\n    } },\n    { id = \"meuble_chaussures\", name = \"Meuble à chaussures\", width = 80, depth = 30, color = \"#B5835A\", shapes = {\n      { \"rect\", 0, 0, 80, 30, fill = true },\n      { \"line\", 40, 0, 40, 30 },\n    } },\n    { id = \"portemanteau\", name = \"Portemanteau\", width = 100, depth = 30, color = \"#8C6A4F\", shapes = {\n      { \"rect\", 0, 0, 100, 30, fill = true },\n      { \"circle\", 20, 15, 5, fill = \"#E07A5F\" }, { \"circle\", 40, 15, 5, fill = \"#F2C14E\" },\n      { \"circle\", 60, 15, 5, fill = \"#5B9BD5\" }, { \"circle\", 80, 15, 5, fill = \"#7DB86A\" },\n    } },\n    { id = \"chaudiere\", name = \"Chaudière\", width = 50, depth = 40, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 50, 40, fill = true },\n      { \"circle\", 25, 20, 10, fill = \"#F28C28\" },\n      { \"line\", 0, 0, 50, 40 },\n    } },\n    { id = \"ballon\", name = \"Ballon d\u0027eau chaude\", width = 60, depth = 60, color = \"#F2F4F7\", shapes = {\n      { \"circle\", 30, 30, 30, fill = true },\n      { \"circle\", 30, 30, 22, fill = \"#F7B7A3\" },\n    } },\n    { id = \"cheminee\", name = \"Cheminée / poêle\", width = 120, depth = 50, color = \"#C9B8A6\", shapes = {\n      { \"rect\", 0, 0, 120, 50, fill = true },\n      { \"poly\", 30, 0, 90, 0, 80, 35, 40, 35, fill = \"#3A3330\" },\n      { \"ellipse\", 60, 18, 12, 8, fill = \"#F28C28\" },\n    } },\n    { id = \"radiateur\", name = \"Radiateur\", width = 80, depth = 10, color = \"#F5F5F5\", shapes = {\n      { \"rect\", 0, 0, 80, 10, fill = true },\n      { \"line\", 10, 0, 10, 10 }, { \"line\", 20, 0, 20, 10 }, { \"line\", 30, 0, 30, 10 },\n      { \"line\", 40, 0, 40, 10 }, { \"line\", 50, 0, 50, 10 }, { \"line\", 60, 0, 60, 10 }, { \"line\", 70, 0, 70, 10 },\n    } },\n    { id = \"voiture\", name = \"Voiture\", width = 180, depth = 450, color = \"#D9534F\", shapes = {\n      { \"rect\", 0, 0, 180, 450, r = 40, fill = true },\n      { \"poly\", 20, 120, 160, 120, 150, 175, 30, 175, fill = \"#A9C7E3\" },\n      { \"poly\", 30, 330, 150, 330, 160, 370, 20, 370, fill = \"#A9C7E3\" },\n      { \"rect\", 25, 175, 155, 330, r = 10, fill = \"#B8403D\" },\n      { \"rect\", -6, 140, 0, 160, fill = \"#2B2F3A\" }, { \"rect\", 180, 140, 186, 160, fill = \"#2B2F3A\" },\n      { \"rect\", 20, 8, 45, 18, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 135, 8, 160, 18, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"velo\", name = \"Vélo\", width = 60, depth = 180, color = \"#2F9E8F\", shapes = {\n      { \"ellipse\", 30, 30, 4, 30, fill = \"#2B2F3A\" }, { \"ellipse\", 30, 150, 4, 30, fill = \"#2B2F3A\" },\n      { \"line\", 30, 30, 30, 150, w = 3 }, { \"line\", 10, 40, 50, 40, w = 2 },\n      { \"rect\", 24, 95, 36, 115, r = 4, fill = true },\n    } },\n    { id = \"etabli\", name = \"Établi\", width = 150, depth = 70, color = \"#C8A27A\", shapes = {\n      { \"rect\", 0, 0, 150, 70, fill = true },\n      { \"line\", 0, 10, 150, 10 },\n      { \"rect\", 20, 25, 50, 35, fill = \"#D9534F\" }, { \"rect\", 100, 30, 125, 50, r = 3, fill = \"#5B9BD5\" },\n    } },\n    { id = \"poele\", name = \"Poêle à bois\", width = 60, depth = 60, color = \"#3A3330\", shapes = {\n      { \"rect\", 0, 0, 60, 60, r = 4, fill = \"#B9B2A8\" },\n      { \"circle\", 30, 30, 24, fill = true },\n      { \"ellipse\", 30, 36, 12, 8, fill = \"#F28C28\" },\n      { \"circle\", 30, 16, 6, fill = \"#6B625A\" },\n    } },\n    { id = \"tremie\", name = \"Trémie d\u0027escalier (vide)\", width = 90, depth = 300, color = \"#F4EFE6\", shapes = {\n      { \"rect\", 0, 0, 90, 300, fill = true },\n      { \"line\", 0, 0, 90, 300 }, { \"line\", 90, 0, 0, 300 },\n    } },\n    { id = \"pac\", name = \"Unité intérieure PAC\", width = 50, depth = 35, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 50, 35, fill = true },\n      { \"circle\", 25, 18, 10, fill = \"#5B9BD5\" },\n      { \"line\", 5, 30, 45, 30 },\n    } },\n    { id = \"escalier_colimacon\", name = \"Escalier en colimaçon\", width = 140, depth = 140, color = \"#D9B58A\", shapes = {\n      { \"circle\", 70, 70, 70, fill = true },\n      { \"line\", 70, 70, 140, 70 }, { \"line\", 70, 70, 120, 120 }, { \"line\", 70, 70, 70, 140 },\n      { \"line\", 70, 70, 20, 120 }, { \"line\", 70, 70, 0, 70 }, { \"line\", 70, 70, 20, 20 },\n      { \"line\", 70, 70, 70, 0 }, { \"line\", 70, 70, 120, 20 },\n      { \"circle\", 70, 70, 8, fill = \"#5B6770\" },\n    } },\n    { id = \"moto\", name = \"Moto\", width = 80, depth = 210, color = \"#2F3A46\", shapes = {\n      { \"ellipse\", 40, 30, 8, 30, fill = \"#1E1E24\" }, { \"ellipse\", 40, 180, 8, 30, fill = \"#1E1E24\" },\n      { \"rect\", 25, 60, 55, 150, r = 12, fill = true },\n      { \"line\", 10, 55, 70, 55, w = 3 },\n    } },\n    { id = \"tableau_electrique\", name = \"Tableau électrique\", width = 40, depth = 15, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 40, 15, fill = true },\n      { \"rect\", 4, 3, 36, 8, fill = \"#F2C14E\" },\n      { \"line\", 20, 3, 20, 8 },\n    } },\n    { id = \"cuve_fioul\", name = \"Cuve à fioul\", width = 100, depth = 100, color = \"#9AA7B2\", shapes = {\n      { \"rect\", 0, 0, 100, 100, r = 8, fill = true },\n      { \"circle\", 50, 50, 14, fill = \"#6B7783\" },\n    } },\n    { id = \"etagere_garage\", name = \"Étagère de rangement\", width = 120, depth = 40, color = \"#8E9AA5\", shapes = {\n      { \"rect\", 0, 0, 120, 40, fill = true },\n      { \"line\", 40, 0, 40, 40 }, { \"line\", 80, 0, 80, 40 },\n      { \"line\", 0, 0, 120, 40 },\n    } },\n    { id = \"poubelle_roulante\", name = \"Bac à déchets roulant\", width = 60, depth = 60, color = \"#4F8F5E\", shapes = {\n      { \"rect\", 0, 0, 60, 60, r = 6, fill = true },\n      { \"rect\", 6, 6, 54, 54, r = 4, fill = \"#3F7A4E\" },\n    } },\n    { id = \"pompe_chaleur_ext\", name = \"Pompe à chaleur extérieure\", width = 90, depth = 40, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 90, 40, r = 3, fill = true },\n      { \"circle\", 45, 20, 16 }, { \"line\", 29, 20, 61, 20 }, { \"line\", 45, 4, 45, 36 },\n    } },\n    { id = \"ascenseur\", name = \"Ascenseur\", width = 110, depth = 140, color = \"#DDE3E8\", shapes = {\n      { \"rect\", 0, 0, 110, 140, fill = true },\n      { \"rect\", 10, 10, 100, 130, fill = \"#F5F7F9\" },\n      { \"line\", 0, 0, 110, 140 }, { \"line\", 110, 0, 0, 140 },\n    } },\n    { id = \"adoucisseur\", name = \"Adoucisseur d\u0027eau\", width = 30, depth = 50, color = \"#BFD7EA\", shapes = {\n      { \"rect\", 0, 0, 30, 50, r = 4, fill = true },\n      { \"circle\", 15, 15, 9, fill = \"#5B9BD5\" },\n    } },\n  },\n}\n","escaliers":"-- Objets 2D de homedit : escaliers, rampes (format : voir sejour.homeditobj).\n-- La flèche rouge va vers le haut ; l\u0027escalier droit et l\u0027escalier quart tournant de « Divers » complètent cette liste.\nreturn {\n  name = \"Escaliers\",\n  order = 5.5,\n  objects = {\n    { id = \"droit100\", name = \"Escalier droit large\", width = 100, depth = 320, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 100, 320, fill = true },\n      { \"line\", 0, 25, 100, 25 }, { \"line\", 0, 50, 100, 50 }, { \"line\", 0, 75, 100, 75 },\n      { \"line\", 0, 100, 100, 100 }, { \"line\", 0, 125, 100, 125 }, { \"line\", 0, 150, 100, 150 },\n      { \"line\", 0, 175, 100, 175 }, { \"line\", 0, 200, 100, 200 }, { \"line\", 0, 225, 100, 225 },\n      { \"line\", 0, 250, 100, 250 }, { \"line\", 0, 275, 100, 275 }, { \"line\", 0, 300, 100, 300 },\n      { \"line\", 50, 310, 50, 18, w = 2 }, { \"poly\", 42, 30, 50, 12, 58, 30, fill = \"#C0392B\" },\n    } },\n    { id = \"droit80\", name = \"Escalier droit étroit\", width = 80, depth = 280, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 80, 280, fill = true },\n      { \"line\", 0, 25, 80, 25 }, { \"line\", 0, 50, 80, 50 }, { \"line\", 0, 75, 80, 75 },\n      { \"line\", 0, 100, 80, 100 }, { \"line\", 0, 125, 80, 125 }, { \"line\", 0, 150, 80, 150 },\n      { \"line\", 0, 175, 80, 175 }, { \"line\", 0, 200, 80, 200 }, { \"line\", 0, 225, 80, 225 },\n      { \"line\", 0, 250, 80, 250 },\n      { \"line\", 40, 270, 40, 18, w = 2 }, { \"poly\", 32, 30, 40, 12, 48, 30, fill = \"#C0392B\" },\n    } },\n    { id = \"quart_gauche\", name = \"Escalier quart tournant (à gauche)\", width = 190, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 100, 0, 190, 0, 190, 190, 0, 190, 0, 100, 100, 100, fill = true },\n      { \"line\", 100, 25, 190, 25 }, { \"line\", 100, 50, 190, 50 }, { \"line\", 100, 75, 190, 75 },\n      { \"line\", 100, 100, 190, 100 }, { \"line\", 100, 100, 190, 190 }, { \"line\", 100, 100, 145, 190 },\n      { \"line\", 100, 100, 100, 190 }, { \"line\", 75, 100, 75, 190 }, { \"line\", 50, 100, 50, 190 },\n      { \"line\", 25, 100, 25, 190 },\n      { \"poly\", 145, 10, 145, 145, 10, 145, open = true, w = 2 },\n      { \"poly\", 22, 137, 6, 145, 22, 153, fill = \"#C0392B\" },\n    } },\n    { id = \"quart_palier\", name = \"Escalier quart tournant à palier (à droite)\", width = 200, depth = 210, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 90, 0, 90, 120, 200, 120, 200, 210, 0, 210, fill = true },\n      { \"line\", 0, 24, 90, 24 }, { \"line\", 0, 48, 90, 48 }, { \"line\", 0, 72, 90, 72 }, { \"line\", 0, 96, 90, 96 },\n      { \"line\", 0, 120, 90, 120 }, { \"line\", 90, 120, 90, 210 },\n      { \"line\", 114, 120, 114, 210 }, { \"line\", 138, 120, 138, 210 }, { \"line\", 162, 120, 162, 210 },\n      { \"line\", 186, 120, 186, 210 },\n      { \"poly\", 45, 10, 45, 165, 190, 165, open = true, w = 2 },\n      { \"poly\", 182, 157, 198, 165, 182, 173, fill = \"#C0392B\" },\n    } },\n    { id = \"quart_palier_gauche\", name = \"Escalier quart tournant à palier (à gauche)\", width = 200, depth = 210, color = \"#D9B58A\", shapes = {\n      { \"poly\", 110, 0, 200, 0, 200, 210, 0, 210, 0, 120, 110, 120, fill = true },\n      { \"line\", 110, 24, 200, 24 }, { \"line\", 110, 48, 200, 48 }, { \"line\", 110, 72, 200, 72 }, { \"line\", 110, 96, 200, 96 },\n      { \"line\", 110, 120, 200, 120 }, { \"line\", 110, 120, 110, 210 },\n      { \"line\", 86, 120, 86, 210 }, { \"line\", 62, 120, 62, 210 }, { \"line\", 38, 120, 38, 210 },\n      { \"line\", 14, 120, 14, 210 },\n      { \"poly\", 155, 10, 155, 165, 10, 165, open = true, w = 2 },\n      { \"poly\", 18, 157, 2, 165, 18, 173, fill = \"#C0392B\" },\n    } },\n    { id = \"demi_tournant\", name = \"Escalier demi-tournant à palier\", width = 190, depth = 300, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 190, 90, fill = true },\n      { \"rect\", 0, 90, 90, 300, fill = true },\n      { \"rect\", 100, 90, 190, 300, fill = true },\n      { \"line\", 0, 90, 190, 90 },\n      { \"line\", 0, 120, 90, 120 }, { \"line\", 0, 150, 90, 150 }, { \"line\", 0, 180, 90, 180 },\n      { \"line\", 0, 210, 90, 210 }, { \"line\", 0, 240, 90, 240 }, { \"line\", 0, 270, 90, 270 },\n      { \"line\", 100, 120, 190, 120 }, { \"line\", 100, 150, 190, 150 }, { \"line\", 100, 180, 190, 180 },\n      { \"line\", 100, 210, 190, 210 }, { \"line\", 100, 240, 190, 240 }, { \"line\", 100, 270, 190, 270 },\n      { \"line\", 45, 290, 45, 50, w = 2 }, { \"poly\", 45, 50, 145, 50, open = true, w = 2 },\n      { \"poly\", 137, 42, 153, 50, 137, 58, fill = \"#C0392B\" },\n    } },\n    { id = \"demi_balance\", name = \"Escalier demi-tournant à marches balancées\", width = 200, depth = 260, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 200, 90, fill = true },\n      { \"rect\", 0, 90, 90, 260, fill = true },\n      { \"rect\", 110, 90, 200, 260, fill = true },\n      { \"line\", 100, 90, 0, 45 }, { \"line\", 100, 90, 0, 0 }, { \"line\", 100, 90, 50, 0 },\n      { \"line\", 100, 90, 100, 0 }, { \"line\", 100, 90, 150, 0 }, { \"line\", 100, 90, 200, 0 },\n      { \"line\", 100, 90, 200, 45 },\n      { \"line\", 0, 90, 200, 90 },\n      { \"line\", 0, 120, 90, 120 }, { \"line\", 0, 150, 90, 150 }, { \"line\", 0, 180, 90, 180 },\n      { \"line\", 0, 210, 90, 210 }, { \"line\", 0, 240, 90, 240 },\n      { \"line\", 110, 120, 200, 120 }, { \"line\", 110, 150, 200, 150 }, { \"line\", 110, 180, 200, 180 },\n      { \"line\", 110, 210, 200, 210 }, { \"line\", 110, 240, 200, 240 },\n      { \"line\", 45, 250, 45, 110, w = 2 }, { \"poly\", 37, 122, 45, 104, 53, 122, fill = \"#C0392B\" },\n    } },\n    { id = \"colimacon120\", name = \"Escalier en colimaçon Ø 120\", width = 120, depth = 120, color = \"#D9B58A\", shapes = {\n      { \"circle\", 60, 60, 60, fill = true },\n      { \"line\", 60, 60, 120, 60 }, { \"line\", 60, 60, 112, 90 }, { \"line\", 60, 60, 90, 112 },\n      { \"line\", 60, 60, 60, 120 }, { \"line\", 60, 60, 30, 112 }, { \"line\", 60, 60, 8, 90 },\n      { \"line\", 60, 60, 0, 60 }, { \"line\", 60, 60, 8, 30 }, { \"line\", 60, 60, 30, 8 },\n      { \"line\", 60, 60, 60, 0 }, { \"line\", 60, 60, 90, 8 }, { \"line\", 60, 60, 112, 30 },\n      { \"circle\", 60, 60, 7, fill = \"#5B6770\" },\n      { \"arc\", 60, 60, 38, 200, 340, w = 2 }, { \"poly\", 94, 48, 98, 62, 84, 58, fill = \"#C0392B\" },\n    } },\n    { id = \"colimacon160\", name = \"Escalier en colimaçon Ø 160\", width = 160, depth = 160, color = \"#D9B58A\", shapes = {\n      { \"circle\", 80, 80, 80, fill = true },\n      { \"line\", 80, 80, 160, 80 }, { \"line\", 80, 80, 149, 120 }, { \"line\", 80, 80, 120, 149 },\n      { \"line\", 80, 80, 80, 160 }, { \"line\", 80, 80, 40, 149 }, { \"line\", 80, 80, 11, 120 },\n      { \"line\", 80, 80, 0, 80 }, { \"line\", 80, 80, 11, 40 }, { \"line\", 80, 80, 40, 11 },\n      { \"line\", 80, 80, 80, 0 }, { \"line\", 80, 80, 120, 11 }, { \"line\", 80, 80, 149, 40 },\n      { \"circle\", 80, 80, 8, fill = \"#5B6770\" },\n      { \"arc\", 80, 80, 52, 200, 340, w = 2 }, { \"poly\", 128, 64, 133, 80, 117, 76, fill = \"#C0392B\" },\n    } },\n    { id = \"colimacon_carre\", name = \"Escalier en colimaçon (cage carrée)\", width = 140, depth = 140, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 140, 140, fill = true },\n      { \"circle\", 70, 70, 70, fill = \"#E6CFA8\" },\n      { \"line\", 70, 70, 140, 70 }, { \"line\", 70, 70, 131, 105 }, { \"line\", 70, 70, 105, 131 },\n      { \"line\", 70, 70, 70, 140 }, { \"line\", 70, 70, 35, 131 }, { \"line\", 70, 70, 9, 105 },\n      { \"line\", 70, 70, 0, 70 }, { \"line\", 70, 70, 9, 35 }, { \"line\", 70, 70, 35, 9 },\n      { \"line\", 70, 70, 70, 0 }, { \"line\", 70, 70, 105, 9 }, { \"line\", 70, 70, 131, 35 },\n      { \"circle\", 70, 70, 7, fill = \"#5B6770\" },\n    } },\n    { id = \"meunier\", name = \"Échelle de meunier\", width = 60, depth = 200, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 60, 200, fill = true },\n      { \"line\", 0, 20, 60, 20 }, { \"line\", 0, 40, 60, 40 }, { \"line\", 0, 60, 60, 60 },\n      { \"line\", 0, 80, 60, 80 }, { \"line\", 0, 100, 60, 100 }, { \"line\", 0, 120, 60, 120 },\n      { \"line\", 0, 140, 60, 140 }, { \"line\", 0, 160, 60, 160 }, { \"line\", 0, 180, 60, 180 },\n      { \"line\", 30, 192, 30, 16, w = 2 }, { \"poly\", 22, 28, 30, 10, 38, 28, fill = \"#C0392B\" },\n    } },\n    { id = \"escamotable\", name = \"Escalier escamotable (trappe)\", width = 70, depth = 120, color = \"#D9B58A\", shapes = {\n      { \"rect\", 0, 0, 70, 120, fill = true },\n      { \"rect\", 6, 6, 64, 114, fill = \"#EDE0C8\" },\n      { \"line\", 6, 26, 64, 26 }, { \"line\", 6, 46, 64, 46 }, { \"line\", 6, 66, 64, 66 }, { \"line\", 6, 86, 64, 86 },\n      { \"line\", 6, 6, 64, 114 }, { \"line\", 64, 6, 6, 114 },\n      { \"circle\", 35, 108, 3, fill = \"#5B6770\" },\n    } },\n    { id = \"perron3\", name = \"Perron 3 marches\", width = 150, depth = 90, color = \"#C9C2B8\", shapes = {\n      { \"rect\", 0, 0, 150, 90, fill = true },\n      { \"line\", 0, 30, 150, 30 }, { \"line\", 0, 60, 150, 60 },\n      { \"line\", 75, 85, 75, 12, w = 2 }, { \"poly\", 67, 24, 75, 6, 83, 24, fill = \"#C0392B\" },\n    } },\n    { id = \"rampe\", name = \"Rampe d\u0027accès\", width = 120, depth = 400, color = \"#C9C2B8\", shapes = {\n      { \"rect\", 0, 0, 120, 400, fill = true },\n      { \"line\", 8, 8, 8, 392 }, { \"line\", 112, 8, 112, 392 },\n      { \"line\", 60, 380, 60, 30, w = 2 }, { \"poly\", 50, 44, 60, 20, 70, 44, fill = \"#C0392B\" },\n      { \"line\", 8, 100, 112, 100 }, { \"line\", 8, 200, 112, 200 }, { \"line\", 8, 300, 112, 300 },\n    } },\n    { id = \"balance_long_d\", name = \"Escalier tournant à marches balancées, long (à droite)\", width = 300, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 300, 0, 300, 190, 210, 190, 210, 90, 0, 90, fill = true },\n      { \"line\", 25, 0, 25, 90 }, { \"line\", 50, 0, 50, 90 }, { \"line\", 75, 0, 75, 90 }, { \"line\", 100, 0, 100, 90 },\n      { \"line\", 125, 0, 125, 90 }, { \"line\", 150, 0, 150, 90 }, { \"line\", 175, 0, 175, 90 }, { \"line\", 200, 0, 200, 90 },\n      { \"line\", 210, 0, 210, 90 },\n      { \"line\", 210, 90, 240, 0 }, { \"line\", 210, 90, 270, 0 }, { \"line\", 210, 90, 300, 0 },\n      { \"line\", 210, 90, 300, 45 }, { \"line\", 210, 90, 300, 90 },\n      { \"line\", 210, 115, 300, 115 }, { \"line\", 210, 140, 300, 140 }, { \"line\", 210, 165, 300, 165 },\n      { \"poly\", 15, 45, 255, 45, 255, 170, open = true, w = 2 },\n      { \"poly\", 247, 162, 255, 178, 263, 162, fill = \"#C0392B\" },\n    } },\n    { id = \"balance_long_g\", name = \"Escalier tournant à marches balancées, long (à gauche)\", width = 300, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 300, 0, 300, 90, 90, 90, 90, 190, 0, 190, fill = true },\n      { \"line\", 275, 0, 275, 90 }, { \"line\", 250, 0, 250, 90 }, { \"line\", 225, 0, 225, 90 }, { \"line\", 200, 0, 200, 90 },\n      { \"line\", 175, 0, 175, 90 }, { \"line\", 150, 0, 150, 90 }, { \"line\", 125, 0, 125, 90 }, { \"line\", 100, 0, 100, 90 },\n      { \"line\", 90, 0, 90, 90 },\n      { \"line\", 90, 90, 60, 0 }, { \"line\", 90, 90, 30, 0 }, { \"line\", 90, 90, 0, 0 },\n      { \"line\", 90, 90, 0, 45 }, { \"line\", 90, 90, 0, 90 },\n      { \"line\", 0, 115, 90, 115 }, { \"line\", 0, 140, 90, 140 }, { \"line\", 0, 165, 90, 165 },\n      { \"poly\", 285, 45, 45, 45, 45, 170, open = true, w = 2 },\n      { \"poly\", 37, 162, 45, 178, 53, 162, fill = \"#C0392B\" },\n    } },\n    { id = \"balance_court_d\", name = \"Escalier tournant à marches balancées, court (à droite)\", width = 240, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 240, 0, 240, 190, 150, 190, 150, 90, 0, 90, fill = true },\n      { \"line\", 25, 0, 25, 90 }, { \"line\", 50, 0, 50, 90 }, { \"line\", 75, 0, 75, 90 }, { \"line\", 100, 0, 100, 90 },\n      { \"line\", 125, 0, 125, 90 }, { \"line\", 150, 0, 150, 90 },\n      { \"line\", 150, 90, 180, 0 }, { \"line\", 150, 90, 210, 0 }, { \"line\", 150, 90, 240, 0 },\n      { \"line\", 150, 90, 240, 45 }, { \"line\", 150, 90, 240, 90 },\n      { \"line\", 150, 115, 240, 115 }, { \"line\", 150, 140, 240, 140 }, { \"line\", 150, 165, 240, 165 },\n      { \"poly\", 15, 45, 195, 45, 195, 170, open = true, w = 2 },\n      { \"poly\", 187, 162, 195, 178, 203, 162, fill = \"#C0392B\" },\n    } },\n    { id = \"balance_court_g\", name = \"Escalier tournant à marches balancées, court (à gauche)\", width = 240, depth = 190, color = \"#D9B58A\", shapes = {\n      { \"poly\", 0, 0, 240, 0, 240, 90, 90, 90, 90, 190, 0, 190, fill = true },\n      { \"line\", 215, 0, 215, 90 }, { \"line\", 190, 0, 190, 90 }, { \"line\", 165, 0, 165, 90 }, { \"line\", 140, 0, 140, 90 },\n      { \"line\", 115, 0, 115, 90 }, { \"line\", 90, 0, 90, 90 },\n      { \"line\", 90, 90, 60, 0 }, { \"line\", 90, 90, 30, 0 }, { \"line\", 90, 90, 0, 0 },\n      { \"line\", 90, 90, 0, 45 }, { \"line\", 90, 90, 0, 90 },\n      { \"line\", 0, 115, 90, 115 }, { \"line\", 0, 140, 90, 140 }, { \"line\", 0, 165, 90, 165 },\n      { \"poly\", 225, 45, 45, 45, 45, 170, open = true, w = 2 },\n      { \"poly\", 37, 162, 45, 178, 53, 162, fill = \"#C0392B\" },\n    } },\n  },\n}\n","exterieur":"-- Objets 2D de homedit : l\u0027extérieur, le jardin (format : voir sejour.homeditobj).\nreturn {\n  name = \"Extérieur\",\n  order = 8,\n  objects = {\n    { id = \"table_jardin_ronde\", name = \"Table de jardin ronde\", width = 100, depth = 100, color = \"#8E9AA5\", shapes = {\n      { \"circle\", 50, 50, 50, fill = true },\n      { \"circle\", 50, 50, 40, fill = \"#C9D1D8\" },\n    } },\n    { id = \"table_jardin\", name = \"Table de jardin\", width = 160, depth = 90, color = \"#8E9AA5\", shapes = {\n      { \"rect\", 0, 0, 160, 90, r = 4, fill = true },\n      { \"rect\", 6, 6, 154, 84, r = 3, fill = \"#C9D1D8\" },\n      { \"line\", 80, 6, 80, 84 },\n    } },\n    { id = \"chaise_longue_jardin\", name = \"Bain de soleil\", width = 60, depth = 190, color = \"#F2C14E\", shapes = {\n      { \"rect\", 0, 0, 60, 190, r = 6, fill = true },\n      { \"rect\", 6, 6, 54, 70, r = 4, fill = \"#FFE08A\" },\n      { \"rect\", 6, 80, 54, 184, r = 4, fill = \"#FFE08A\" },\n    } },\n    { id = \"parasol\", name = \"Parasol\", width = 250, depth = 250, color = \"#E07A5F\", shapes = {\n      { \"circle\", 125, 125, 125, fill = true },\n      { \"line\", 125, 0, 125, 250 }, { \"line\", 0, 125, 250, 125 },\n      { \"line\", 37, 37, 213, 213 }, { \"line\", 213, 37, 37, 213 },\n      { \"circle\", 125, 125, 5, fill = \"#5B6770\" },\n    } },\n    { id = \"barbecue\", name = \"Barbecue\", width = 100, depth = 60, color = \"#3A3330\", shapes = {\n      { \"rect\", 0, 0, 100, 60, r = 6, fill = true },\n      { \"rect\", 10, 10, 90, 50, fill = \"#6B625A\" },\n      { \"line\", 10, 20, 90, 20 }, { \"line\", 10, 30, 90, 30 }, { \"line\", 10, 40, 90, 40 },\n    } },\n    { id = \"piscine\", name = \"Piscine\", width = 300, depth = 600, color = \"#7FC8E8\", shapes = {\n      { \"rect\", 0, 0, 300, 600, r = 6, fill = true },\n      { \"rect\", 15, 15, 285, 585, r = 4, fill = \"#A9DDF2\" },\n      { \"line\", 15, 300, 285, 300 },\n    } },\n    { id = \"bac_fleurs\", name = \"Bac à fleurs\", width = 100, depth = 40, color = \"#A8714A\", shapes = {\n      { \"rect\", 0, 0, 100, 40, r = 3, fill = true },\n      { \"rect\", 5, 5, 95, 35, r = 2, fill = \"#6B4A30\" },\n      { \"circle\", 20, 20, 7, fill = \"#E8A0B4\" }, { \"circle\", 50, 20, 7, fill = \"#F2C14E\" },\n      { \"circle\", 80, 20, 7, fill = \"#E07A5F\" },\n    } },\n    { id = \"arbre\", name = \"Arbre\", width = 300, depth = 300, color = \"#7DB86A\", shapes = {\n      { \"circle\", 150, 150, 150, fill = true },\n      { \"circle\", 150, 150, 100, fill = \"#5FA050\" },\n      { \"circle\", 150, 150, 8, fill = \"#6B4A30\" },\n    } },\n    { id = \"arbuste\", name = \"Arbuste\", width = 100, depth = 100, color = \"#7DB86A\", shapes = {\n      { \"circle\", 50, 50, 50, fill = true },\n      { \"circle\", 50, 50, 28, fill = \"#4E8F3E\" },\n    } },\n    { id = \"abri_jardin\", name = \"Abri de jardin\", width = 250, depth = 200, color = \"#B5835A\", shapes = {\n      { \"rect\", 0, 0, 250, 200, fill = true },\n      { \"line\", 0, 0, 125, 100 }, { \"line\", 250, 0, 125, 100 },\n      { \"line\", 0, 200, 125, 100 }, { \"line\", 250, 200, 125, 100 },\n      { \"line\", 125, 0, 125, 200 },\n    } },\n    { id = \"spa\", name = \"Spa / jacuzzi\", width = 200, depth = 200, color = \"#9AA7B2\", shapes = {\n      { \"rect\", 0, 0, 200, 200, r = 12, fill = true },\n      { \"circle\", 100, 100, 82, fill = \"#A9DDF2\" },\n      { \"circle\", 100, 100, 20, fill = \"#7FC8E8\" },\n    } },\n    { id = \"banc_jardin\", name = \"Banc de jardin\", width = 150, depth = 50, color = \"#A8714A\", shapes = {\n      { \"rect\", 0, 0, 150, 50, r = 3, fill = true },\n      { \"line\", 0, 14, 150, 14 }, { \"line\", 0, 28, 150, 28 }, { \"line\", 0, 40, 150, 40 },\n    } },\n    { id = \"composteur\", name = \"Composteur\", width = 80, depth = 80, color = \"#6B4A30\", shapes = {\n      { \"rect\", 0, 0, 80, 80, r = 4, fill = true },\n      { \"rect\", 8, 8, 72, 72, r = 2, fill = \"#8C6A4F\" },\n      { \"line\", 8, 8, 72, 72 }, { \"line\", 72, 8, 8, 72 },\n    } },\n    { id = \"trampoline\", name = \"Trampoline\", width = 300, depth = 300, color = \"#2F3A46\", shapes = {\n      { \"circle\", 150, 150, 150, fill = true },\n      { \"circle\", 150, 150, 120, fill = \"#4F7DB3\" },\n    } },\n  },\n}\n","sdb":"-- Objets 2D de homedit : la salle de bain (format : voir sejour.homeditobj).\nreturn {\n  name = \"Salle de bain\",\n  order = 4,\n  objects = {\n    { id = \"baignoire170\", name = \"Baignoire 170 × 70\", width = 170, depth = 70, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 170, 70, r = 4, fill = true },\n      { \"rect\", 8, 8, 162, 62, r = 24, fill = \"#9FD4EC\" },\n      { \"circle\", 148, 35, 3, fill = \"#7A8794\" },\n    } },\n    { id = \"baignoire180\", name = \"Baignoire 180 × 80\", width = 180, depth = 80, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 180, 80, r = 4, fill = true },\n      { \"rect\", 8, 8, 172, 72, r = 28, fill = \"#9FD4EC\" },\n      { \"circle\", 158, 40, 3, fill = \"#7A8794\" },\n    } },\n    { id = \"douche90\", name = \"Douche 90 × 90\", width = 90, depth = 90, color = \"#BFE6F5\", shapes = {\n      { \"rect\", 0, 0, 90, 90, fill = true },\n      { \"line\", 0, 0, 90, 90 }, { \"line\", 90, 0, 0, 90 },\n      { \"circle\", 45, 45, 4, fill = \"#FFFFFF\" },\n    } },\n    { id = \"douche_quart90\", name = \"Douche quart de cercle 90\", width = 90, depth = 90, color = \"#BFE6F5\", shapes = {\n      { \"poly\", 0, 0, 90, 0, 89.2, 11.7, 86.9, 23.3, 83.1, 34.4, 77.9, 45, 71.4, 54.8, 63.6, 63.6, 54.8, 71.4, 45, 77.9, 34.4, 83.1, 23.3, 86.9, 11.7, 89.2, 0, 90, fill = true },\n      { \"arc\", 0, 0, 60, 0, 90 },\n      { \"circle\", 32, 32, 4, fill = \"#FFFFFF\" },\n    } },\n    { id = \"douche120\", name = \"Douche 120 × 80\", width = 120, depth = 80, color = \"#BFE6F5\", shapes = {\n      { \"rect\", 0, 0, 120, 80, fill = true },\n      { \"line\", 0, 0, 120, 80 }, { \"line\", 120, 0, 0, 80 },\n      { \"circle\", 60, 40, 4, fill = \"#FFFFFF\" },\n    } },\n    { id = \"douche_italienne\", name = \"Douche italienne 140 × 90\", width = 140, depth = 90, color = \"#A8DCEB\", shapes = {\n      { \"rect\", 0, 0, 140, 90, fill = true },\n      { \"line\", 100, 0, 100, 70, w = 2 },\n      { \"line\", 120, 10, 135, 10 }, { \"line\", 120, 20, 135, 20 }, { \"line\", 120, 30, 135, 30 },\n      { \"line\", 30, 45, 70, 45, w = 2 },\n    } },\n    { id = \"lavabo\", name = \"Lavabo\", width = 60, depth = 45, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 60, 45, r = 4, fill = true },\n      { \"ellipse\", 30, 25, 21, 14, fill = \"#9FD4EC\" },\n      { \"circle\", 30, 6, 2, fill = \"#7A8794\" },\n    } },\n    { id = \"meuble_vasque\", name = \"Meuble vasque 80\", width = 80, depth = 50, color = \"#6FB3A6\", shapes = {\n      { \"rect\", 0, 0, 80, 50, fill = true },\n      { \"rect\", 15, 8, 65, 44, r = 10, fill = \"#FFFFFF\" },\n      { \"rect\", 20, 13, 60, 39, r = 8, fill = \"#9FD4EC\" },\n      { \"circle\", 40, 5, 2, fill = \"#7A8794\" },\n    } },\n    { id = \"double_vasque\", name = \"Double vasque 120\", width = 120, depth = 50, color = \"#6FB3A6\", shapes = {\n      { \"rect\", 0, 0, 120, 50, fill = true },\n      { \"ellipse\", 30, 27, 20, 15, fill = \"#FFFFFF\" }, { \"ellipse\", 30, 27, 15, 11, fill = \"#9FD4EC\" },\n      { \"ellipse\", 90, 27, 20, 15, fill = \"#FFFFFF\" }, { \"ellipse\", 90, 27, 15, 11, fill = \"#9FD4EC\" },\n      { \"circle\", 30, 6, 2, fill = \"#7A8794\" }, { \"circle\", 90, 6, 2, fill = \"#7A8794\" },\n    } },\n    { id = \"wc\", name = \"WC\", width = 40, depth = 65, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 40, 18, r = 3, fill = \"#E3EEF4\" },\n      { \"ellipse\", 20, 42, 17, 23, fill = true },\n      { \"ellipse\", 20, 44, 11, 16, fill = \"#9FD4EC\" },\n    } },\n    { id = \"lave_linge\", name = \"Lave-linge\", width = 60, depth = 60, color = \"#F2F4F7\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"circle\", 30, 32, 20, fill = \"#B9C3CE\" }, { \"circle\", 30, 32, 14, fill = \"#7FB8E0\" },\n    } },\n    { id = \"seche_linge\", name = \"Sèche-linge\", width = 60, depth = 60, color = \"#F2F4F7\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"circle\", 30, 32, 20, fill = \"#F3C98B\" },\n    } },\n    { id = \"seche_serviettes\", name = \"Sèche-serviettes\", width = 50, depth = 10, color = \"#E07A5F\", shapes = {\n      { \"rect\", 0, 0, 50, 10, fill = true },\n      { \"line\", 5, 5, 45, 5 },\n    } },\n    { id = \"colonne_sdb\", name = \"Colonne de rangement\", width = 40, depth = 35, color = \"#6FB3A6\", shapes = {\n      { \"rect\", 0, 0, 40, 35, fill = true },\n      { \"line\", 0, 0, 40, 35 },\n    } },\n  },\n}\n","sejour":"-- ============================================================\n-- Objets 2D de homedit : une catégorie par fichier (*.homeditobj, en Lua).\n--   name   : le nom de la catégorie ; order : son rang dans la liste\n--   objects : { id, name, width (cm, le long du mur), depth (cm),\n--               color = \"#RRGGBB\" (le fond, facultatif), shapes = { ... } }\n-- Les formes sont en cm, dans le rectangle de l\u0027objet : u de 0 à width\n-- (vers la droite), v de 0 à depth (vers le bas) ; v = 0 est le dos de\n-- l\u0027objet (contre le mur : la tête d\u0027un lit, le dossier d\u0027un canapé).\n--   { \"rect\", u1, v1, u2, v2, r = rayon des coins }\n--   { \"circle\", cu, cv, r }        { \"ellipse\", cu, cv, ru, rv }\n--   { \"line\", u1, v1, u2, v2 }     { \"arc\", cu, cv, r, angle1, angle2 }   (degrés)\n--   { \"poly\", u1, v1, u2, v2, ... , open = true (une ligne brisée) }\n-- Options d\u0027une forme : fill = true (la couleur de l\u0027objet) ou \"#RRGGBB\",\n-- stroke = false (pas de trait), w = épaisseur du trait.\n-- ============================================================\nreturn {\n  name = \"Séjour\",\n  order = 1,\n  objects = {\n    { id = \"canape3\", name = \"Canapé 3 places\", width = 210, depth = 90, color = \"#7FA7D9\", shapes = {\n      { \"rect\", 0, 0, 210, 90, r = 6, fill = true },\n      { \"rect\", 0, 0, 210, 22, r = 6, fill = \"#5C86BD\" },\n      { \"rect\", 0, 0, 18, 90, r = 6, fill = \"#5C86BD\" }, { \"rect\", 192, 0, 210, 90, r = 6, fill = \"#5C86BD\" },\n      { \"line\", 76, 22, 76, 90 }, { \"line\", 134, 22, 134, 90 },\n    } },\n    { id = \"canape2\", name = \"Canapé 2 places\", width = 160, depth = 90, color = \"#E39B6B\", shapes = {\n      { \"rect\", 0, 0, 160, 90, r = 6, fill = true },\n      { \"rect\", 0, 0, 160, 22, r = 6, fill = \"#C77A4A\" },\n      { \"rect\", 0, 0, 18, 90, r = 6, fill = \"#C77A4A\" }, { \"rect\", 142, 0, 160, 90, r = 6, fill = \"#C77A4A\" },\n      { \"line\", 80, 22, 80, 90 },\n    } },\n    { id = \"canape_angle\", name = \"Canapé d\u0027angle\", width = 250, depth = 200, color = \"#9AA8B8\", shapes = {\n      { \"poly\", 0, 0, 250, 0, 250, 90, 90, 90, 90, 200, 0, 200, fill = true },\n      { \"poly\", 0, 0, 250, 0, 250, 22, 22, 22, 22, 200, 0, 200, fill = \"#77879A\" },\n      { \"line\", 90, 22, 90, 90 }, { \"line\", 170, 22, 170, 90 }, { \"line\", 22, 140, 90, 140 },\n      { \"rect\", 40, 30, 70, 60, r = 6, fill = \"#F2C14E\" }, { \"rect\", 200, 30, 235, 60, r = 6, fill = \"#E07A5F\" },\n    } },\n    { id = \"fauteuil\", name = \"Fauteuil\", width = 85, depth = 85, color = \"#E8B04B\", shapes = {\n      { \"rect\", 0, 0, 85, 85, r = 8, fill = true },\n      { \"rect\", 0, 0, 85, 20, r = 8, fill = \"#C98E2C\" },\n      { \"rect\", 0, 0, 15, 85, r = 6, fill = \"#C98E2C\" }, { \"rect\", 70, 0, 85, 85, r = 6, fill = \"#C98E2C\" },\n    } },\n    { id = \"table_basse\", name = \"Table basse\", width = 110, depth = 60, color = \"#C89B6D\", shapes = {\n      { \"rect\", 0, 0, 110, 60, r = 4, fill = true },\n      { \"rect\", 6, 6, 104, 54, r = 2, fill = \"#D8B48C\" },\n      { \"circle\", 80, 30, 8, fill = \"#7DB86A\" },\n    } },\n    { id = \"meuble_tv\", name = \"Meuble TV\", width = 180, depth = 45, color = \"#A9774E\", shapes = {\n      { \"rect\", 0, 0, 180, 45, fill = true },\n      { \"line\", 60, 0, 60, 45 }, { \"line\", 120, 0, 120, 45 },\n      { \"rect\", 35, 8, 145, 14, fill = \"#2B2F3A\" },\n    } },\n    { id = \"table6\", name = \"Table 6 personnes\", width = 180, depth = 200, color = \"#D2A679\", shapes = {\n      { \"rect\", 10, 10, 55, 50, r = 4, fill = \"#8C6A4F\" }, { \"line\", 10, 16, 55, 16 },\n      { \"rect\", 68, 10, 113, 50, r = 4, fill = \"#8C6A4F\" }, { \"line\", 68, 16, 113, 16 },\n      { \"rect\", 125, 10, 170, 50, r = 4, fill = \"#8C6A4F\" }, { \"line\", 125, 16, 170, 16 },\n      { \"rect\", 10, 150, 55, 190, r = 4, fill = \"#8C6A4F\" }, { \"line\", 10, 184, 55, 184 },\n      { \"rect\", 68, 150, 113, 190, r = 4, fill = \"#8C6A4F\" }, { \"line\", 68, 184, 113, 184 },\n      { \"rect\", 125, 150, 170, 190, r = 4, fill = \"#8C6A4F\" }, { \"line\", 125, 184, 170, 184 },\n      { \"rect\", 0, 55, 180, 145, r = 3, fill = true },\n      { \"ellipse\", 90, 100, 22, 12, fill = \"#F4E3C3\" },\n    } },\n    { id = \"table4\", name = \"Table 4 personnes\", width = 120, depth = 170, color = \"#D2A679\", shapes = {\n      { \"rect\", 15, 5, 55, 45, r = 4, fill = \"#8C6A4F\" }, { \"line\", 15, 11, 55, 11 },\n      { \"rect\", 65, 5, 105, 45, r = 4, fill = \"#8C6A4F\" }, { \"line\", 65, 11, 105, 11 },\n      { \"rect\", 15, 125, 55, 165, r = 4, fill = \"#8C6A4F\" }, { \"line\", 15, 159, 55, 159 },\n      { \"rect\", 65, 125, 105, 165, r = 4, fill = \"#8C6A4F\" }, { \"line\", 65, 159, 105, 159 },\n      { \"rect\", 0, 45, 120, 125, r = 3, fill = true },\n    } },\n    { id = \"table_ronde\", name = \"Table ronde Ø 110\", width = 110, depth = 110, color = \"#D2A679\", shapes = {\n      { \"circle\", 55, 55, 55, fill = true },\n      { \"circle\", 55, 55, 14, fill = \"#7DB86A\" },\n    } },\n    { id = \"chaise\", name = \"Chaise\", width = 45, depth = 50, color = \"#B08360\", shapes = {\n      { \"rect\", 0, 0, 45, 50, r = 5, fill = true },\n      { \"rect\", 0, 0, 45, 8, r = 3, fill = \"#8C6A4F\" },\n    } },\n    { id = \"buffet\", name = \"Buffet\", width = 160, depth = 45, color = \"#B5835A\", shapes = {\n      { \"rect\", 0, 0, 160, 45, fill = true },\n      { \"line\", 80, 0, 80, 45 },\n    } },\n    { id = \"biblio\", name = \"Bibliothèque\", width = 100, depth = 35, color = \"#9C6B45\", shapes = {\n      { \"rect\", 0, 0, 100, 35, fill = true },\n      { \"rect\", 4, 4, 30, 30, fill = \"#D9534F\", stroke = false }, { \"rect\", 37, 4, 63, 30, fill = \"#5B9BD5\", stroke = false },\n      { \"rect\", 70, 4, 96, 30, fill = \"#F2C14E\", stroke = false },\n      { \"line\", 33, 0, 33, 35 }, { \"line\", 66, 0, 66, 35 },\n    } },\n    { id = \"piano\", name = \"Piano droit\", width = 150, depth = 60, color = \"#3C3C46\", shapes = {\n      { \"rect\", 0, 0, 150, 60, fill = true },\n      { \"rect\", 0, 38, 150, 60, fill = \"#FFFFFF\" },\n      { \"line\", 7.14, 38, 7.14, 60 }, { \"line\", 14.29, 38, 14.29, 60 }, { \"line\", 21.43, 38, 21.43, 60 },\n      { \"line\", 28.57, 38, 28.57, 60 }, { \"line\", 35.71, 38, 35.71, 60 }, { \"line\", 42.86, 38, 42.86, 60 },\n      { \"line\", 50, 38, 50, 60 }, { \"line\", 57.14, 38, 57.14, 60 }, { \"line\", 64.29, 38, 64.29, 60 },\n      { \"line\", 71.43, 38, 71.43, 60 }, { \"line\", 78.57, 38, 78.57, 60 }, { \"line\", 85.71, 38, 85.71, 60 },\n      { \"line\", 92.86, 38, 92.86, 60 }, { \"line\", 100, 38, 100, 60 }, { \"line\", 107.14, 38, 107.14, 60 },\n      { \"line\", 114.29, 38, 114.29, 60 }, { \"line\", 121.43, 38, 121.43, 60 }, { \"line\", 128.57, 38, 128.57, 60 },\n      { \"line\", 135.71, 38, 135.71, 60 }, { \"line\", 142.86, 38, 142.86, 60 },\n      { \"rect\", 5.14, 38, 9.14, 52, fill = \"#000000\", stroke = false }, { \"rect\", 12.29, 38, 16.29, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 26.57, 38, 30.57, 52, fill = \"#000000\", stroke = false }, { \"rect\", 33.71, 38, 37.71, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 40.86, 38, 44.86, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 55.14, 38, 59.14, 52, fill = \"#000000\", stroke = false }, { \"rect\", 62.29, 38, 66.29, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 76.57, 38, 80.57, 52, fill = \"#000000\", stroke = false }, { \"rect\", 83.71, 38, 87.71, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 90.86, 38, 94.86, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 105.14, 38, 109.14, 52, fill = \"#000000\", stroke = false }, { \"rect\", 112.29, 38, 116.29, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 126.57, 38, 130.57, 52, fill = \"#000000\", stroke = false }, { \"rect\", 133.71, 38, 137.71, 52, fill = \"#000000\", stroke = false },\n      { \"rect\", 140.86, 38, 144.86, 52, fill = \"#000000\", stroke = false },\n    } },\n    { id = \"plante\", name = \"Plante\", width = 50, depth = 50, color = \"#7DB86A\", shapes = {\n      { \"circle\", 25, 25, 25, fill = true },\n      { \"circle\", 25, 25, 10, fill = \"#4E8F3E\" },\n      { \"line\", 25, 0, 25, 50 }, { \"line\", 0, 25, 50, 25 },\n    } },\n    { id = \"tabouret_piano\", name = \"Tabouret de piano\", width = 50, depth = 32, color = \"#3C3C46\", shapes = {\n      { \"rect\", 0, 0, 50, 32, r = 4, fill = true },\n      { \"rect\", 5, 4, 45, 28, r = 3, fill = \"#6A6A78\" },\n      { \"circle\", 4, 4, 2, fill = \"#1E1E24\" }, { \"circle\", 46, 4, 2, fill = \"#1E1E24\" },\n      { \"circle\", 4, 28, 2, fill = \"#1E1E24\" }, { \"circle\", 46, 28, 2, fill = \"#1E1E24\" },\n    } },\n    { id = \"piano_queue\", name = \"Piano à queue\", width = 150, depth = 170, color = \"#2E2E36\", shapes = {\n      { \"poly\", 0, 170, 0, 25, 20, 8, 50, 0, 90, 10, 130, 40, 150, 90, 150, 170, fill = true },\n      { \"rect\", 10, 142, 140, 170, fill = \"#FFFFFF\" },\n      { \"line\", 10, 142, 140, 142 },\n      { \"rect\", 18, 142, 23, 157, fill = \"#000000\", stroke = false }, { \"rect\", 28, 142, 33, 157, fill = \"#000000\", stroke = false },\n      { \"rect\", 43, 142, 48, 157, fill = \"#000000\", stroke = false }, { \"rect\", 53, 142, 58, 157, fill = \"#000000\", stroke = false },\n      { \"rect\", 63, 142, 68, 157, fill = \"#000000\", stroke = false }, { \"rect\", 83, 142, 88, 157, fill = \"#000000\", stroke = false },\n      { \"rect\", 93, 142, 98, 157, fill = \"#000000\", stroke = false }, { \"rect\", 108, 142, 113, 157, fill = \"#000000\", stroke = false },\n      { \"rect\", 118, 142, 123, 157, fill = \"#000000\", stroke = false },\n    } },\n    { id = \"pouf\", name = \"Pouf\", width = 50, depth = 50, color = \"#C97B63\", shapes = {\n      { \"circle\", 25, 25, 25, fill = true },\n      { \"circle\", 25, 25, 16, fill = \"#DE9A82\" },\n    } },\n    { id = \"console\", name = \"Console d\u0027entrée\", width = 120, depth = 35, color = \"#B5835A\", shapes = {\n      { \"rect\", 0, 0, 120, 35, r = 2, fill = true },\n      { \"line\", 0, 28, 120, 28 },\n    } },\n    { id = \"table_basse_ronde\", name = \"Table basse ronde\", width = 80, depth = 80, color = \"#C8A27A\", shapes = {\n      { \"circle\", 40, 40, 40, fill = true },\n      { \"circle\", 40, 40, 32 },\n    } },\n    { id = \"lampadaire\", name = \"Lampadaire\", width = 30, depth = 30, color = \"#F2E3A1\", shapes = {\n      { \"circle\", 15, 15, 15, fill = true },\n      { \"circle\", 15, 15, 5, fill = \"#555555\" },\n    } },\n    { id = \"banc\", name = \"Banc\", width = 120, depth = 40, color = \"#B5835A\", shapes = {\n      { \"rect\", 0, 0, 120, 40, r = 3, fill = true },\n      { \"rect\", 5, 5, 115, 35, r = 3, fill = \"#D9C7A8\" },\n    } },\n    { id = \"vitrine\", name = \"Vitrine\", width = 90, depth = 40, color = \"#9C6B45\", shapes = {\n      { \"rect\", 0, 0, 90, 40, fill = true },\n      { \"rect\", 4, 4, 86, 36, fill = \"#DCEBF5\" },\n      { \"line\", 45, 4, 45, 36 },\n    } },\n    { id = \"fauteuil_bascule\", name = \"Fauteuil à bascule\", width = 65, depth = 85, color = \"#A9856B\", shapes = {\n      { \"rect\", 0, 0, 65, 85, r = 10, fill = true },\n      { \"rect\", 8, 8, 57, 30, r = 6, fill = \"#D9C7A8\" },\n      { \"rect\", 8, 36, 57, 78, r = 6, fill = \"#D9C7A8\" },\n      { \"line\", 2, 5, 2, 80, w = 3 }, { \"line\", 63, 5, 63, 80, w = 3 },\n    } },\n    { id = \"table_ovale\", name = \"Table ovale\", width = 180, depth = 100, color = \"#C8A27A\", shapes = {\n      { \"ellipse\", 90, 50, 90, 50, fill = true },\n      { \"ellipse\", 90, 50, 75, 38 },\n    } },\n    { id = \"chaise_longue\", name = \"Méridienne\", width = 70, depth = 170, color = \"#B8A9C9\", shapes = {\n      { \"rect\", 0, 0, 70, 170, r = 10, fill = true },\n      { \"rect\", 0, 0, 70, 30, r = 10, fill = \"#9D8DB3\" },\n      { \"rect\", 8, 36, 62, 160, r = 6, fill = \"#D3C8E0\" },\n    } },\n  },\n}\n","vehicules":"-- Objets 2D de homedit : voitures, vélos, deux-roues, remorques (format : voir sejour.homeditobj).\n-- L\u0027avant du véhicule est en haut (v = 0).\nreturn {\n  name = \"Véhicules\",\n  order = 9,\n  objects = {\n    { id = \"citadine\", name = \"Voiture citadine\", width = 160, depth = 380, color = \"#5B9BD5\", shapes = {\n      { \"rect\", 0, 0, 160, 380, r = 35, fill = true },\n      { \"poly\", 22, 100, 138, 100, 130, 150, 30, 150, fill = \"#A9C7E3\" },\n      { \"rect\", 22, 150, 138, 290, r = 8, fill = \"#4A86BC\" },\n      { \"poly\", 28, 290, 132, 290, 140, 325, 20, 325, fill = \"#A9C7E3\" },\n      { \"rect\", -5, 60, 0, 100, fill = \"#2B2F3A\" }, { \"rect\", 160, 60, 165, 100, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 270, 0, 310, fill = \"#2B2F3A\" }, { \"rect\", 160, 270, 165, 310, fill = \"#2B2F3A\" },\n      { \"rect\", 14, 6, 40, 15, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 120, 6, 146, 15, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"berline\", name = \"Voiture berline\", width = 180, depth = 470, color = \"#7A8794\", shapes = {\n      { \"rect\", 0, 0, 180, 470, r = 40, fill = true },\n      { \"poly\", 24, 130, 156, 130, 146, 185, 34, 185, fill = \"#A9C7E3\" },\n      { \"rect\", 24, 185, 156, 360, r = 8, fill = \"#66727E\" },\n      { \"poly\", 30, 360, 150, 360, 158, 405, 22, 405, fill = \"#A9C7E3\" },\n      { \"rect\", -5, 80, 0, 125, fill = \"#2B2F3A\" }, { \"rect\", 180, 80, 185, 125, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 340, 0, 385, fill = \"#2B2F3A\" }, { \"rect\", 180, 340, 185, 385, fill = \"#2B2F3A\" },\n      { \"rect\", 16, 8, 45, 18, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 135, 8, 164, 18, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"suv\", name = \"Voiture SUV\", width = 190, depth = 480, color = \"#4F7A5E\", shapes = {\n      { \"rect\", 0, 0, 190, 480, r = 36, fill = true },\n      { \"poly\", 26, 130, 164, 130, 154, 190, 36, 190, fill = \"#A9C7E3\" },\n      { \"rect\", 26, 190, 164, 380, r = 8, fill = \"#3F664C\" },\n      { \"poly\", 32, 380, 158, 380, 166, 425, 24, 425, fill = \"#A9C7E3\" },\n      { \"rect\", -5, 80, 0, 125, fill = \"#2B2F3A\" }, { \"rect\", 190, 80, 195, 125, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 350, 0, 395, fill = \"#2B2F3A\" }, { \"rect\", 190, 350, 195, 395, fill = \"#2B2F3A\" },\n      { \"rect\", 16, 8, 48, 20, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 142, 8, 174, 20, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"break\", name = \"Voiture break\", width = 180, depth = 490, color = \"#A0522D\", shapes = {\n      { \"rect\", 0, 0, 180, 490, r = 36, fill = true },\n      { \"poly\", 24, 125, 156, 125, 146, 180, 34, 180, fill = \"#A9C7E3\" },\n      { \"rect\", 24, 180, 156, 400, r = 8, fill = \"#8A4524\" },\n      { \"poly\", 30, 400, 150, 400, 156, 440, 24, 440, fill = \"#A9C7E3\" },\n      { \"rect\", -5, 80, 0, 125, fill = \"#2B2F3A\" }, { \"rect\", 180, 80, 185, 125, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 350, 0, 395, fill = \"#2B2F3A\" }, { \"rect\", 180, 350, 185, 395, fill = \"#2B2F3A\" },\n      { \"rect\", 16, 8, 45, 18, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 135, 8, 164, 18, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"utilitaire\", name = \"Camionnette\", width = 200, depth = 530, color = \"#F2F4F7\", shapes = {\n      { \"rect\", 0, 0, 200, 530, r = 24, fill = true },\n      { \"poly\", 24, 40, 176, 40, 166, 90, 34, 90, fill = \"#A9C7E3\" },\n      { \"rect\", 14, 110, 186, 515, r = 4, fill = \"#E1E5EA\" },\n      { \"line\", 100, 110, 100, 515 },\n      { \"rect\", -5, 70, 0, 115, fill = \"#2B2F3A\" }, { \"rect\", 200, 70, 205, 115, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 400, 0, 445, fill = \"#2B2F3A\" }, { \"rect\", 200, 400, 205, 445, fill = \"#2B2F3A\" },\n      { \"rect\", 16, 5, 48, 14, r = 3, fill = \"#FFF3B0\" }, { \"rect\", 152, 5, 184, 14, r = 3, fill = \"#FFF3B0\" },\n    } },\n    { id = \"camping_car\", name = \"Camping-car\", width = 230, depth = 700, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 230, 700, r = 24, fill = true },\n      { \"poly\", 28, 20, 202, 20, 192, 75, 38, 75, fill = \"#A9C7E3\" },\n      { \"rect\", 14, 90, 216, 690, r = 6, fill = \"#F5F5F5\" },\n      { \"rect\", 85, 300, 145, 380, r = 4, fill = \"#A9C7E3\" },\n      { \"line\", 14, 250, 216, 250 },\n      { \"rect\", -5, 60, 0, 110, fill = \"#2B2F3A\" }, { \"rect\", 230, 60, 235, 110, fill = \"#2B2F3A\" },\n      { \"rect\", -5, 500, 0, 560, fill = \"#2B2F3A\" }, { \"rect\", 230, 500, 235, 560, fill = \"#2B2F3A\" },\n    } },\n    { id = \"caravane\", name = \"Caravane\", width = 220, depth = 500, color = \"#E9ECEF\", shapes = {\n      { \"rect\", 0, 0, 220, 500, r = 20, fill = true },\n      { \"rect\", 12, 20, 208, 480, r = 12, fill = \"#F5F5F5\" },\n      { \"rect\", 85, 200, 135, 260, r = 3, fill = \"#A9C7E3\" },\n      { \"rect\", -6, 230, 0, 290, fill = \"#2B2F3A\" }, { \"rect\", 220, 230, 226, 290, fill = \"#2B2F3A\" },\n    } },\n    { id = \"remorque\", name = \"Remorque\", width = 150, depth = 250, color = \"#8E9AA5\", shapes = {\n      { \"rect\", 0, 0, 150, 200, r = 3, fill = true },\n      { \"rect\", 8, 8, 142, 192, fill = \"#D9D9D9\" },\n      { \"poly\", 65, 200, 85, 200, 75, 250, fill = \"#5B6770\" },\n      { \"rect\", -5, 90, 0, 130, fill = \"#2B2F3A\" }, { \"rect\", 150, 90, 155, 130, fill = \"#2B2F3A\" },\n    } },\n    { id = \"velo_enfant\", name = \"Vélo d\u0027enfant\", width = 45, depth = 120, color = \"#F28C28\", shapes = {\n      { \"ellipse\", 22.5, 22, 3, 22, fill = \"#2B2F3A\" }, { \"ellipse\", 22.5, 98, 3, 22, fill = \"#2B2F3A\" },\n      { \"line\", 22.5, 22, 22.5, 98, w = 2 }, { \"line\", 8, 30, 37, 30, w = 2 },\n      { \"rect\", 17, 55, 28, 70, r = 3, fill = true },\n    } },\n    { id = \"velo_electrique\", name = \"Vélo électrique\", width = 60, depth = 180, color = \"#2F9E8F\", shapes = {\n      { \"ellipse\", 30, 30, 4, 30, fill = \"#2B2F3A\" }, { \"ellipse\", 30, 150, 4, 30, fill = \"#2B2F3A\" },\n      { \"line\", 30, 30, 30, 150, w = 3 }, { \"line\", 10, 40, 50, 40, w = 2 },\n      { \"rect\", 25, 60, 35, 85, r = 2, fill = \"#1E6F65\" },\n      { \"rect\", 24, 95, 36, 115, r = 4, fill = true },\n    } },\n    { id = \"vtt\", name = \"VTT\", width = 65, depth = 175, color = \"#D9534F\", shapes = {\n      { \"ellipse\", 32.5, 30, 5, 30, fill = \"#2B2F3A\" }, { \"ellipse\", 32.5, 145, 5, 30, fill = \"#2B2F3A\" },\n      { \"line\", 32.5, 30, 32.5, 145, w = 3 }, { \"line\", 6, 40, 59, 40, w = 3 },\n      { \"rect\", 26, 90, 39, 110, r = 4, fill = true },\n    } },\n    { id = \"velo_cargo\", name = \"Vélo cargo\", width = 70, depth = 250, color = \"#F2C14E\", shapes = {\n      { \"ellipse\", 35, 30, 4, 30, fill = \"#2B2F3A\" }, { \"ellipse\", 35, 225, 4, 30, fill = \"#2B2F3A\" },\n      { \"rect\", 12, 75, 58, 170, r = 6, fill = true },\n      { \"line\", 35, 30, 35, 225, w = 2 }, { \"line\", 10, 45, 60, 45, w = 2 },\n      { \"rect\", 29, 185, 41, 205, r = 4, fill = \"#2B2F3A\" },\n    } },\n    { id = \"scooter\", name = \"Scooter\", width = 70, depth = 180, color = \"#E07A5F\", shapes = {\n      { \"ellipse\", 35, 25, 5, 25, fill = \"#2B2F3A\" }, { \"ellipse\", 35, 150, 5, 25, fill = \"#2B2F3A\" },\n      { \"rect\", 15, 50, 55, 135, r = 14, fill = true },\n      { \"rect\", 22, 95, 48, 125, r = 5, fill = \"#2B2F3A\" },\n      { \"line\", 8, 48, 62, 48, w = 3 },\n    } },\n    { id = \"trottinette\", name = \"Trottinette\", width = 40, depth = 110, color = \"#5B6770\", shapes = {\n      { \"ellipse\", 20, 15, 3, 15, fill = \"#2B2F3A\" }, { \"ellipse\", 20, 95, 3, 15, fill = \"#2B2F3A\" },\n      { \"line\", 20, 15, 20, 95, w = 3 }, { \"line\", 6, 22, 34, 22, w = 2 },\n    } },\n  },\n}\n","wc":"-- Objets 2D de homedit : les WC (format : voir sejour.homeditobj).\nreturn {\n  name = \"WC\",\n  order = 5,\n  objects = {\n    { id = \"wc\", name = \"WC à poser\", width = 40, depth = 65, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 40, 18, r = 3, fill = \"#E3EEF4\" },\n      { \"ellipse\", 20, 42, 17, 23, fill = true },\n      { \"ellipse\", 20, 44, 11, 16, fill = \"#9FD4EC\" },\n    } },\n    { id = \"wc_suspendu\", name = \"WC suspendu\", width = 37, depth = 55, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 37, 6, fill = \"#B9C3CE\" },\n      { \"ellipse\", 18.5, 32, 16, 22, fill = true },\n      { \"ellipse\", 18.5, 34, 10, 15, fill = \"#9FD4EC\" },\n    } },\n    { id = \"bati\", name = \"Bâti-support\", width = 50, depth = 20, color = \"#B9C3CE\", shapes = {\n      { \"rect\", 0, 0, 50, 20, fill = true },\n      { \"rect\", 15, 5, 35, 15, r = 2, fill = \"#FFFFFF\" },\n    } },\n    { id = \"lave_mains\", name = \"Lave-mains\", width = 40, depth = 25, color = \"#FFFFFF\", shapes = {\n      { \"rect\", 0, 0, 40, 25, r = 3, fill = true },\n      { \"ellipse\", 20, 14, 14, 8, fill = \"#9FD4EC\" },\n      { \"circle\", 20, 4, 1.5, fill = \"#7A8794\" },\n    } },\n    { id = \"urinoir\", name = \"Urinoir\", width = 35, depth = 30, color = \"#FFFFFF\", shapes = {\n      { \"poly\", 0, 0, 35, 0, 30, 30, 5, 30, fill = true },\n      { \"ellipse\", 17.5, 14, 10, 9, fill = \"#9FD4EC\" },\n    } },\n    { id = \"lave_linge\", name = \"Lave-linge\", width = 60, depth = 60, color = \"#F2F4F7\", shapes = {\n      { \"rect\", 0, 0, 60, 60, fill = true },\n      { \"circle\", 30, 32, 20, fill = \"#B9C3CE\" }, { \"circle\", 30, 32, 14, fill = \"#7FB8E0\" },\n    } },\n  },\n}\n"};
+const $ = id => document.getElementById(id);
+const FLOOR = 20;                    // épaisseur d'un plancher (cm)
+
+// ---------------------------------------------------------------- lecture des tables Lua (données seulement, rien n'est exécuté)
+function parseLua(src) {
+  let i = 0;
+  const fail = m => { throw new Error(m + " (ligne " + src.slice(0, i).split("\n").length + ")"); };
+  function skip() {
+    for (;;) {
+      while (/\s/.test(src[i] || "")) i++;
+      if (src.startsWith("--", i)) {
+        const long = /^--\[(=*)\[/.exec(src.substr(i, 40));
+        if (long) { const e = src.indexOf("]" + long[1] + "]", i); i = e < 0 ? src.length : e + long[1].length + 2; }
+        else { const e = src.indexOf("\n", i); i = e < 0 ? src.length : e; }
+      } else return;
+    }
+  }
+  function str() {
+    const q = src[i++]; let bytes = [];
+    const enc = new TextEncoder();
+    const push = s => { for (const b of enc.encode(s)) bytes.push(b); };
+    let run = i;
+    while (i < src.length && src[i] !== q) {
+      if (src[i] !== "\\") { i++; continue; }
+      push(src.slice(run, i));
+      const c = src[++i];
+      const d = /^\d{1,3}/.exec(src.substr(i, 3));
+      if (d) { bytes.push(+d[0]); i += d[0].length; }
+      else { push(c === "n" || c === "\n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : c); i++; }
+      run = i;
+    }
+    push(src.slice(run, i)); i++;
+    return new TextDecoder().decode(new Uint8Array(bytes));
+  }
+  function value(depth) {
+    skip();
+    if (depth > 20) fail("tables trop imbriquées");
+    const c = src[i];
+    if (c === "{") {
+      i++;
+      const t = {}; let n = 0;
+      for (;;) {
+        skip();
+        if (src[i] === "}") { i++; return t; }
+        const key = /^([A-Za-z_]\w*)\s*=(?!=)/.exec(src.substr(i, 100));
+        if (key) { i += key[0].length; t[key[1]] = value(depth + 1); }
+        else if (src[i] === "[") { i++; const k = value(depth + 1); skip(); i++; skip(); i++; t[k] = value(depth + 1); }
+        else t[++n] = value(depth + 1);
+        skip();
+        if (src[i] === "," || src[i] === ";") i++;
+        else if (src[i] !== "}") fail("virgule ou } attendue");
+      }
+    }
+    if (c === '"' || c === "'") return str();
+    const num = /^-?\s*(0x[0-9a-fA-F]+|(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)/.exec(src.substr(i, 40));
+    if (num) { i += num[0].length; return Number(num[0].replace(/\s/g, "")); }
+    const w = /^(true|false|nil)\b/.exec(src.substr(i, 6));
+    if (w) { i += w[0].length; return w[0] === "true" ? true : w[0] === "false" ? false : undefined; }
+    fail("valeur inattendue");
+  }
+  skip();
+  const r = /\breturn\b/g; r.lastIndex = i;
+  const m = r.exec(src);
+  if (!m) fail("« return » introuvable");
+  i = m.index + 6;
+  return value(0);
+}
+const list = t => { const a = []; if (t) for (let k = 1; t[k] !== undefined; k++) a.push(t[k]); return a; };
+const num = (v, d) => (typeof v === "number" && isFinite(v) && Math.abs(v) <= 1e5) ? v : d;
+
+// ---------------------------------------------------------------- bibliothèque d'objets
+const LIB = {};
+function addLibrary(file, src) {
+  const t = parseLua(src);
+  for (const o of list(t.objects)) LIB[file + "/" + o.id] = o;
+}
+
+// ---------------------------------------------------------------- plan
+function readPlan(src) {
+  const p = parseLua(src);
+  const raw = p.levels ? list(p.levels) : [{ name: "Rez-de-chaussée", elevation: 0, height: p.wallHeight || 250,
+    walls: p.walls, partitions: p.partitions, openings: p.openings, rooms: p.rooms, furniture: p.furniture }];
+  const levels = raw.map(L => ({
+    name: String(L.name || ""), elevation: num(L.elevation, 0), height: num(L.height, 250),
+    walls: list(L.walls).concat(list(L.partitions).map(w => ({ ...w, partition: true }))).map(w => ({ partition: w.partition === true, x1: num(w.x1, 0), y1: num(w.y1, 0), x2: num(w.x2, 0), y2: num(w.y2, 0), thickness: num(w.thickness, 20) })),
+    openings: list(L.openings), rooms: list(L.rooms), furniture: list(L.furniture)
+  }));
+  if (!levels.length) throw new Error("aucun niveau dans ce plan");
+  const current = levels[num(p.current, 1) - 1];
+  levels.sort((a, b) => a.elevation - b.elevation);
+  const r = p.roof || {};
+  const roof = { shape: ["2", "4"].includes(r.shape) ? r.shape : "m", height: Math.max(50, Math.min(1000, num(r.height, 250))), tiles: rgb(r.tiles) ? r.tiles : r.tiles === "black" ? "#4a4d55" : "#c4673f", thickness: Math.max(0, Math.min(100, num(r.thickness, 30))), overhang: Math.max(0, Math.min(200, num(r.overhang, 30))) };
+  return { name: String(p.name || "Plan"), levels, current: levels.indexOf(current), roof, hasRoof: !!p.roof, north: num(p.north, 0) };
+}
+
+// ---------------------------------------------------------------- maillages
+// Repère : X = x du plan, Y = hauteur, Z = y du plan (cm).
+let solid, glass, lines;
+const rgb = h => { const m = /^#(..)(..)(..)$/.exec(h || ""); return m ? [1, 2, 3].map(k => parseInt(m[k], 16) / 255) : null; };
+const shade = (c, k) => c.map(v => Math.min(1, v * k));
+function tri(m, a, b, c, col) {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const l = Math.hypot(...n) || 1;
+  for (const p of [a, b, c]) m.push(p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, col[0], col[1], col[2]);
+}
+const quad = (m, a, b, c, d, col) => { tri(m, a, b, c, col); tri(m, a, c, d, col); };
+function line(a, b) { for (const p of [a, b]) lines.push(p[0], p[1], p[2], 0, 0, 0, .22, .24, .28); }
+
+// Triangulation d'un polygone simple [[x,z],...] (oreilles)
+function earclip(p) {
+  const idx = p.map((_, i) => i), out = [];
+  let area = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const s = area > 0 ? 1 : -1;
+  const cross = (a, b, c) => s * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  let guard = 3000;
+  while (idx.length > 3 && guard--) {
+    let cut = false;
+    for (let i = 0; i < idx.length; i++) {
+      const ia = idx[(i + idx.length - 1) % idx.length], ib = idx[i], ic = idx[(i + 1) % idx.length];
+      const a = p[ia], b = p[ib], c = p[ic];
+      if (cross(a, b, c) <= 0) continue;
+      if (idx.some(k => k !== ia && k !== ib && k !== ic && cross(a, b, p[k]) >= 0 && cross(b, c, p[k]) >= 0 && cross(c, a, p[k]) >= 0)) continue;
+      out.push([a, b, c]); idx.splice(i, 1); cut = true; break;
+    }
+    if (!cut) idx.splice(0, 1);
+  }
+  if (idx.length === 3) out.push(idx.map(k => p[k]));
+  return out;
+}
+// Prisme : polygone au sol [[x,z],...] de la hauteur y0 à y1
+function prism(pts, y0, y1, col, opt) {
+  if (y1 - y0 <= 0 || pts.length < 3) return;
+  const m = (opt && opt.glass) ? glass : solid;
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  if (area < 0) pts = pts.slice().reverse();
+  for (const [a, b, c] of earclip(pts)) {
+    tri(m, [a[0], y1, a[1]], [c[0], y1, c[1]], [b[0], y1, b[1]], col);
+    tri(m, [a[0], y0, a[1]], [b[0], y0, b[1]], [c[0], y0, c[1]], col);
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    quad(m, [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]], col);
+    if (!(opt && (opt.glass || opt.noEdge))) {
+      line([a[0], y1, a[1]], [b[0], y1, b[1]]);
+      if (pts.length <= 8) { line([a[0], y0, a[1]], [b[0], y0, b[1]]); line([a[0], y0, a[1]], [a[0], y1, a[1]]); }
+    }
+  }
+}
+// Repère local tourné : (a, b) -> (x, z) ; angle en degrés comme dans homedit
+function frame(x, y, angle) {
+  const r = angle * Math.PI / 180, ca = Math.cos(r), sa = Math.sin(r);
+  return (a, b) => [x + a * ca - b * sa, y + a * sa + b * ca];
+}
+function box(T, a1, b1, a2, b2, y0, y1, col, opt) {
+  prism([T(a1, b1), T(a2, b1), T(a2, b2), T(a1, b2)], y0, y1, col, opt);
+}
+function ellipsePts(T, ca, cb, ra, rb, n) {
+  const p = [];
+  for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n; p.push(T(ca + ra * Math.cos(t), cb + rb * Math.sin(t))); }
+  return p;
+}
+
+// ---------------------------------------------------------------- pièces et sols (grille calée sur les faces des murs)
+function zones(L, voids) {
+  const TOL = 3, xs = [], ys = [];
+  if (!L.walls.length) return null;
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const w of L.walls) {
+    const h = w.thickness / 2;
+    const bx1 = Math.min(w.x1, w.x2) - h - TOL, bx2 = Math.max(w.x1, w.x2) + h + TOL;
+    const by1 = Math.min(w.y1, w.y2) - h - TOL, by2 = Math.max(w.y1, w.y2) + h + TOL;
+    a = Math.min(a, bx1); b = Math.min(b, by1); c = Math.max(c, bx2); d = Math.max(d, by2);
+    if (w.x1 === w.x2 || w.y1 === w.y2) {
+      const lx = w.x1 === w.x2 ? [w.x1 - h, w.x1 + h] : [Math.min(w.x1, w.x2), Math.max(w.x1, w.x2)];
+      const ly = w.y1 === w.y2 ? [w.y1 - h, w.y1 + h] : [Math.min(w.y1, w.y2), Math.max(w.y1, w.y2)];
+      xs.push(lx[0], lx[1], lx[0] - TOL, lx[1] + TOL); ys.push(ly[0], ly[1], ly[0] - TOL, ly[1] + TOL);
+    } else {
+      for (let v = bx1; v <= bx2; v += 5) xs.push(v);
+      for (let v = by1; v <= by2; v += 5) ys.push(v);
+    }
+  }
+  xs.push(a - 50, c + 50); ys.push(b - 50, d + 50);
+  for (const v of voids) { for (const p of v) { xs.push(p[0]); ys.push(p[1]); } }
+  const uniq = t => t.sort((p, q) => p - q).filter((v, i, s) => i === 0 || v - s[i - 1] > .01);
+  const X = uniq(xs), Y = uniq(ys), nx = X.length - 1, ny = Y.length - 1;
+  const cell = new Array(nx * ny).fill(null);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const px = (X[i] + X[i + 1]) / 2, py = (Y[j] + Y[j + 1]) / 2;
+    for (const w of L.walls) {
+      const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1;
+      const along = ((px - w.x1) * dx + (py - w.y1) * dy) / len, perp = Math.abs((px - w.x1) * dy - (py - w.y1) * dx) / len;
+      if (along >= -TOL && along <= len + TOL && perp <= w.thickness / 2 + TOL) { cell[j * nx + i] = 0; break; }
+    }
+  }
+  function fill(start, id) {
+    const st = [start]; cell[start] = id;
+    while (st.length) {
+      const k = st.pop(), i = k % nx;
+      for (const n of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx])
+        if (n >= 0 && n < nx * ny && cell[n] === null) { cell[n] = id; st.push(n); }
+    }
+  }
+  for (let k = 0; k < nx * ny; k++) {
+    const i = k % nx, j = (k / nx) | 0;
+    if (cell[k] === null && (i === 0 || j === 0 || i === nx - 1 || j === ny - 1)) fill(k, -1);
+  }
+  let count = 0;
+  for (let k = 0; k < nx * ny; k++) if (cell[k] === null) fill(k, ++count);
+  const area = new Array(count + 1).fill(0);
+  for (let k = 0; k < nx * ny; k++) if (cell[k] > 0) { const i = k % nx, j = (k / nx) | 0; area[cell[k]] += (X[i + 1] - X[i]) * (Y[j + 1] - Y[j]); }
+  // les zones et le dehors reprennent le surplus TOL des murs élargis
+  const inWall = (px, py) => L.walls.some(w => {
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy) || 1;
+    const along = ((px - w.x1) * dx + (py - w.y1) * dy) / len, perp = Math.abs((px - w.x1) * dy - (py - w.y1) * dx) / len;
+    return along >= 0 && along <= len && perp <= w.thickness / 2;
+  });
+  // de proche en proche, comme homedit
+  const around = k => { const i = k % nx; return [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx].filter(n => n >= 0 && n < nx * ny); };
+  const real = k => inWall((X[k % nx] + X[k % nx + 1]) / 2, (Y[(k / nx) | 0] + Y[((k / nx) | 0) + 1]) / 2);
+  const queue = [];
+  for (let k = 0; k < nx * ny; k++) if (cell[k] !== 0) queue.push(k);
+  for (let q = 0; q < queue.length; q++) {
+    const v = cell[queue[q]];
+    for (const k of around(queue[q])) {
+      if (cell[k] !== 0 || real(k)) continue;
+      cell[k] = v; queue.push(k);
+      if (v > 0) area[v] += (X[k % nx + 1] - X[k % nx]) * (Y[((k / nx) | 0) + 1] - Y[(k / nx) | 0]);
+    }
+  }
+  return { X, Y, nx, ny, cell, area };
+}
+const FLOORS = ["#d9bd93", "#cfd6c4", "#c9d5e0", "#e0ccc4", "#d8d0e0", "#e3d9b5", "#c6dbd6", "#dcc3a6"].map(rgb);
+const inPoly = (p, x, y) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
+
+function buildFloor(L, voids, labels) {
+  const Z = zones(L, voids);
+  if (!Z) return;
+  const { X, Y, nx, ny, cell, area } = Z, y = L.elevation;
+  const colorAt = (i, j) => {
+    const v = cell[j * nx + i];
+    if (v === -1) return null;
+    if (voids.some(p => inPoly(p, (X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2))) return null;
+    return v > 0 ? (v - 1) % FLOORS.length : 99;
+  };
+  for (let j = 0; j < ny; j++) {
+    let i = 0;
+    while (i < nx) {
+      const c = colorAt(i, j);
+      let e = i + 1;
+      while (e < nx && colorAt(e, j) === c) e++;
+      if (c !== null) {
+        const col = c === 99 ? [.72, .72, .72] : FLOORS[c];
+        const a = X[i], b = X[e], z0 = Y[j], z1 = Y[j + 1];
+        quad(solid, [a, y, z0], [a, y, z1], [b, y, z1], [b, y, z0], col);
+        quad(solid, [a, y - FLOOR, z0], [b, y - FLOOR, z0], [b, y - FLOOR, z1], [a, y - FLOOR, z1], [.8, .8, .8]);
+      }
+      i = e;
+    }
+  }
+  // bords de la dalle
+  const has = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && colorAt(i, j) !== null;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!has(i, j)) continue;
+    const side = (p, q) => quad(solid, [p[0], y - FLOOR, p[1]], [p[0], y, p[1]], [q[0], y, q[1]], [q[0], y - FLOOR, q[1]], [.62, .6, .57]);
+    if (!has(i - 1, j)) side([X[i], Y[j]], [X[i], Y[j + 1]]);
+    if (!has(i + 1, j)) side([X[i + 1], Y[j + 1]], [X[i + 1], Y[j]]);
+    if (!has(i, j - 1)) side([X[i + 1], Y[j]], [X[i], Y[j]]);
+    if (!has(i, j + 1)) side([X[i], Y[j + 1]], [X[i + 1], Y[j + 1]]);
+  }
+  const used = new Set();
+  for (const r of L.rooms) {
+    const x = num(r.x, 0), z = num(r.y, 0);
+    let i = 0, j = 0;
+    while (i < nx - 1 && X[i + 1] < x) i++;
+    while (j < ny - 1 && Y[j + 1] < z) j++;
+    const id = cell[j * nx + i];
+    const m2 = id > 0 && !used.has(id) ? (area[id] / 1e4).toFixed(2).replace(".", ",") + " m²" : "";
+    if (id > 0) used.add(id);
+    labels.push({ p: [x, y + 5, z], name: String(r.name || ""), m2 });
+  }
+}
+
+// ---------------------------------------------------------------- murs et ouvertures
+const TYREBLACK = rgb("#2b2f3a"), WALLCOL = rgb("#f1ece2"), PARTCOL = rgb("#e7ebef"), WOOD = rgb("#b5835a"), WHITE = rgb("#fafafa"), GLASS = rgb("#8fc4ea");
+
+function hostOf(L, o) {
+  let best = null, bd = 1e9;
+  const r = num(o.angle, 0) * Math.PI / 180;
+  for (const w of L.walls) {
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    if (Math.abs(Math.cos(r) * dy - Math.sin(r) * dx) / len > .1) continue;
+    const t = ((o.x - w.x1) * dx + (o.y - w.y1) * dy) / len, perp = Math.abs((o.x - w.x1) * dy - (o.y - w.y1) * dx) / len;
+    if (t >= 0 && t <= len && perp <= w.thickness / 2 + 2 && perp < bd) { best = w; bd = perp; }
+  }
+  return best;
+}
+
+function buildWalls(L, cut, ceil) {
+  const hosted = new Map();
+  for (const o of L.openings) {
+    const w = hostOf(L, o);
+    if (w) { if (!hosted.has(w)) hosted.set(w, []); hosted.get(w).push(o); }
+  }
+  const y = L.elevation, H = Math.min(cut, L.height);
+  for (const w of L.walls) {
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    const T = frame(w.x1, w.y1, Math.atan2(dy, dx) * 180 / Math.PI), h = w.thickness / 2;
+    const col = w.thickness < 12 ? PARTCOL : WALLCOL;
+    const holes = (hosted.get(w) || []).map(o => {
+      const t = ((o.x - w.x1) * dx + (o.y - w.y1) * dy) / len, hw = num(o.width, 80) / 2;
+      return { a: Math.max(0, t - hw), b: Math.min(len, t + hw), y0: num(o.elevation, 0), y1: num(o.elevation, 0) + num(o.height, 204) };
+    });
+    const piece = (a, b, y0, y1) => ceil ? slopedWall(T, a, b, h, y0, y1, col, ceil) : box(T, a, -h, b, h, y0, y1, col);
+    // découpe le mur aux bords des ouvertures, puis retire les hauteurs ouvertes
+    const cuts = [0, len];
+    for (const q of holes) cuts.push(q.a, q.b);
+    cuts.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const a = cuts[k], b = cuts[k + 1];
+      if (b - a < .01) continue;
+      let at = 0;
+      for (const q of holes.filter(q => q.a <= a + .01 && q.b >= b - .01).sort((p, q) => p.y0 - q.y0)) {
+        if (q.y0 > at) piece(a, b, y + at, y + Math.min(q.y0, H));
+        at = Math.max(at, q.y1);
+      }
+      if (H > at) piece(a, b, y + at, y + H);
+    }
+  }
+  for (const [w, os] of hosted) for (const o of os) buildOpening(L, o, w.thickness / 2, H);
+}
+
+function buildOpening(L, o, ht, cut) {
+  const T = frame(o.x, o.y, num(o.angle, 0));
+  const hw = num(o.width, 80) / 2, base = num(o.elevation, 0), y = L.elevation;
+  const top = Math.min(base + num(o.height, 204), cut);
+  if (top <= base || o.type === "passage") return;
+  const vs = o.flipV ? -1 : 1, n = Math.max(1, num(o.leaves, 1)), isOpen = $("open").checked;
+  const glazed = o.type === "window" || o.type === "frenchdoor";
+  const y0 = y + base, y1 = y + top, F = 5;
+  const frameCol = glazed ? WHITE : rgb("#8a6445");
+  // dormant
+  box(T, -hw, -ht * .5, -hw + F, ht * .5, y0, y1, frameCol);
+  box(T, hw - F, -ht * .5, hw, ht * .5, y0, y1, frameCol);
+  if (base + num(o.height, 204) <= cut) box(T, -hw, -ht * .5, hw, ht * .5, y1 - F, y1, frameCol);
+  if (o.type === "window") box(T, -hw, -ht - 4, hw, ht + 4, y0 - 4, y0, rgb("#d8d2c4"));
+
+  // un panneau dans son repère P(u le long du panneau, v épaisseur)
+  function panel(P, len, door) {
+    const th = 2.2, hi = y1 - F, lo = y0 + 1;
+    if (hi <= lo) return;
+    if (glazed) {
+      const m = 6;
+      box(P, 0, -th, m, th, lo, hi, WHITE); box(P, len - m, -th, len, th, lo, hi, WHITE);
+      box(P, m, -th, len - m, th, lo, Math.min(lo + m, hi), WHITE); box(P, m, -th, len - m, th, Math.max(hi - m, lo), hi, WHITE);
+      box(P, m, -.6, len - m, .6, lo + m, hi - m, GLASS, { glass: true });
+    } else {
+      box(P, 0, -th, len, th, lo, hi, door);
+      if (hi - y0 > 105) box(P, len - 11, -th - 4, len - 7, th + 4, y0 + 98, y0 + 103, rgb("#c9a227"));
+    }
+  }
+  const doorCol = o.type === "entrance" ? rgb("#3f6c8f") : o.type === "garage" ? rgb("#9aa3ab") : WOOD;
+  let a = -hw + F, b = hw - F;
+  if (o.fixed && o.type === "window") {
+    for (let k = 0; k < n; k++) panel(frame(...T(a + (b - a) * k / n, 0), num(o.angle, 0)), (b - a) / n, doorCol);
+    return;
+  }
+  if (o.type === "garage") {
+    if (!isOpen) for (let h = base; h < top - F; h += 50) box(T, a, -3, b, 3, y + h, y + Math.min(h + 49, top - F), doorCol);
+    else box(T, a, ht * vs - 2, b, (ht + 200) * vs, y1 - 9, y1 - 4, doorCol);
+    return;
+  }
+  if (o.sliding) {
+    if (o.type === "door") {
+      const s = o.flipH ? -1 : 1, shift = isOpen ? s * hw * 1.6 : 0;
+      panel(frame(...T(-hw + shift, (ht + 3) * vs), num(o.angle, 0)), hw * 2, doorCol);
+    } else {
+      const len = (b - a) / 2 + 3;
+      panel(frame(...T(a, -ht * .2), num(o.angle, 0)), len, doorCol);
+      panel(frame(...T(isOpen ? a + 4 : b - len, ht * .2), num(o.angle, 0)), len, doorCol);
+    }
+    return;
+  }
+  if (o.type === "entrance" && o.sidelight && o.sidelight !== "none") {
+    let side = o.sidelight;
+    if (o.flipH) side = side === "left" ? "right" : "left";
+    const sl = Math.max(0, Math.min(num(o.sidelightWidth, 35), hw * 2 - 20));
+    const u = side === "left" ? -hw + F : hw - sl;
+    box(T, u, -.6, u + sl - F, .6, y0 + 2, y1 - F, GLASS, { glass: true });
+    box(T, side === "left" ? -hw + sl - 3 : hw - sl - 3, -ht * .5, side === "left" ? -hw + sl + 3 : hw - sl + 3, ht * .5, y0, y1, frameCol);
+    if (side === "left") a = -hw + sl + 3; else b = hw - sl - 3;
+  }
+  // vantaux battants : charnière, ouverture du même côté que sur le plan
+  const hinge = o.flipH ? -1 : 1, step = (b - a) / n;
+  for (let k = 1; k <= n; k++) {
+    let left = n === 1 ? hinge === 1 : k <= n / 2;
+    if (n > 1 && n % 2 === 1 && k === (n + 1) / 2) left = hinge === 1;
+    const hu = left ? a + (k - 1) * step : a + k * step, dir = left ? 1 : -1;
+    const t = isOpen ? (glazed && o.type === "window" ? 50 : 80) * Math.PI / 180 : 0;
+    const v0 = isOpen ? ht * vs : 0;
+    const p0 = T(hu, v0), p1 = T(hu + dir * step * Math.cos(t), v0 + step * Math.sin(t) * vs);
+    panel(frame(p0[0], p0[1], Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI), step, doorCol);
+  }
+}
+
+// ---------------------------------------------------------------- mobilier
+const HEIGHTS = [
+  [/tapis/, 1.5], [/caravane/, 220], [/piscine/, 15], [/armoire|dressing|colonne|penderie|vitrine|ascenseur/, 200], [/biblio|etagere/, 180],
+  [/frigo|congelateur|cave_vin/, 180], [/ballon|adoucisseur/, 150], [/chaudiere/, 80], [/meuble_tv/, 45], [/table_basse|banc|pouf/, 42],
+  [/plan|meuble_bas|evier|plaque|four|cuisiniere|lave_|seche_linge|ilot|meuble_angle|commode|buffet|meuble_vasque|double_vasque/, 90],
+  [/comptoir/, 110], [/chevet/, 50], [/chaussures|console|classeur|caisson/, 70], [/poele|cheminee/, 90], [/piano$/, 115],
+  [/abri/, 210], [/composteur|poubelle|barbecue/, 85], [/portemanteau/, 170], [/spa/, 80], [/bac_fleurs/, 40], [/tableau/, 60], [/cuve/, 130]
+];
+function shapePts(s) {
+  const k = s[1], p = [];
+  const n = i => num(s[i], 0);
+  const oval = (cu, cv, ru, rv, a1, a2, c) => { for (let i = 0; i <= c; i++) { const a = (a1 + (a2 - a1) * i / c) * Math.PI / 180; p.push([cu + ru * Math.cos(a), cv + rv * Math.sin(a)]); } };
+  if (k === "rect") {
+    const u1 = Math.min(n(2), n(4)), v1 = Math.min(n(3), n(5)), u2 = Math.max(n(2), n(4)), v2 = Math.max(n(3), n(5));
+    const r = Math.min(num(s.r, 0), (u2 - u1) / 2 - .1, (v2 - v1) / 2 - .1);
+    if (r <= 0) p.push([u1, v1], [u2, v1], [u2, v2], [u1, v2]);
+    else { oval(u2 - r, v1 + r, r, r, -90, 0, 4); oval(u2 - r, v2 - r, r, r, 0, 90, 4); oval(u1 + r, v2 - r, r, r, 90, 180, 4); oval(u1 + r, v1 + r, r, r, 180, 270, 4); }
+  } else if (k === "circle" || k === "ellipse") {
+    oval(n(2), n(3), n(4), k === "circle" ? n(4) : n(5), 0, 360, 24); p.pop();
+  } else if (k === "poly" && !s.open) {
+    for (let i = 2; s[i + 1] !== undefined; i += 2) p.push([n(i), n(i + 1)]);
+  }
+  return p;
+}
+// Les points du trait d'une forme (ligne, arc, ligne brisée ; sinon son contour), et s'il est fermé
+function strokePts(s) {
+  const n = i => num(s[i], 0), p = [];
+  if (s[1] === "line") return [[[n(2), n(3)], [n(4), n(5)]], false];
+  if (s[1] === "arc") {
+    const c = Math.max(2, Math.ceil(Math.abs(n(6) - n(5)) / 10));
+    for (let i = 0; i <= c; i++) { const a = (n(5) + (n(6) - n(5)) * i / c) * Math.PI / 180; p.push([n(2) + n(4) * Math.cos(a), n(3) + n(4) * Math.sin(a)]); }
+    return [p, false];
+  }
+  if (s[1] === "poly" && s.open) { for (let i = 2; s[i + 1] !== undefined; i += 2) p.push([n(i), n(i + 1)]); return [p, false]; }
+  return [shapePts(s), true];
+}
+// Le chemin de montée d'un escalier : la flèche du dessin (sinon tout droit)
+function stairPath(def, W, D) {
+  let best = null;
+  for (const s of list(def && def.shapes)) {
+    if (num(s.w, 1) < 2) continue;
+    if (s[1] === "line") best = [[s[2], s[3]], [s[4], s[5]]];
+    else if (s[1] === "poly" && s.open) { best = []; for (let i = 2; s[i + 1] !== undefined; i += 2) best.push([s[i], s[i + 1]]); }
+    if (best) break;
+  }
+  return best || [[W / 2, D], [W / 2, 0]];
+}
+function stairs(key, def, P, W, D, y, rise, cut) {
+  const n = Math.max(3, Math.round(rise / 18)), wood = rgb("#c9a276");
+  const emit = (pts, k) => { const top = Math.min((k + 1) * rise / n, cut); const bot = Math.max(0, top - 24); prism(pts, y + bot, y + top, shade(wood, k % 2 ? 1 : .92)); };
+  if (/colimacon/.test(key)) {
+    const r = Math.min(W, D) / 2;
+    for (let k = 0; k < n; k++) {
+      const a0 = Math.PI / 2 + k * 1.75 * Math.PI / n, a1 = a0 + 1.75 * Math.PI / n;
+      const at = a => P(W / 2 + r * Math.cos(a), D / 2 + r * Math.sin(a));
+      emit([P(W / 2, D / 2), at(a0), at(a1)], k);
+    }
+    prism(ellipsePts(P, W / 2, D / 2, 7, 7, 10), y, y + Math.min(rise + 90, cut), rgb("#777777"));
+    return;
+  }
+  // droit, les 5 marches du bas balancées sur un quart de tour (dans le carré
+  // du bas, autour du coin intérieur) ; l'entrée sur le côté
+  if (/bas_tournant/.test(key)) {
+    const left = /_g$/.test(key), Q = (u, v) => P(left ? W - u : u, v);
+    const s = Math.min(W, D / 2), top = D - s, piv = [W, top];
+    const edge = t => t <= W ? [W - t, D] : [0, D - (t - W) * s / W];   // le bord extérieur, depuis l'entrée
+    for (let k = 0; k < 5 && k < n; k++) {
+      const t0 = 2 * W * k / 5, t1 = 2 * W * (k + 1) / 5, pts = [piv, edge(t0)];
+      if (t0 < W && t1 > W) pts.push([0, D]);
+      pts.push(edge(t1));
+      emit(pts.map(p => Q(p[0], p[1])), k);
+    }
+    const m = n - 5;
+    for (let k = 0; k < m; k++) emit([Q(0, top - top * k / m), Q(W, top - top * k / m), Q(W, top - top * (k + 1) / m - 1), Q(0, top - top * (k + 1) / m - 1)], k + 5);
+    return;
+  }
+  const path = stairPath(def, W, D);
+  const straight = path.length === 2;
+  const seg = [];
+  let total = 0;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i], b = path[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l) { seg.push({ a, d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l], l, s: total }); total += l; }
+  }
+  if (!seg.length) return;
+  const horizontal = Math.abs(seg[0].d[0]) > Math.abs(seg[0].d[1]);
+  const width = straight ? (horizontal ? D : W) : Math.min(90, W * .47, D * .47);
+  // tout droit : sur toute la longueur de l'objet (la flèche est un peu plus courte)
+  if (straight) { const full = horizontal ? W : D, d = seg[0].d; seg[0] = { a: horizontal ? [d[0] > 0 ? 0 : W, D / 2] : [W / 2, d[1] > 0 ? 0 : D], d, l: full, s: 0 }; total = full; }
+  const at = s => { let g = seg[0]; for (const q of seg) if (s >= q.s) g = q; return { p: [g.a[0] + g.d[0] * (s - g.s), g.a[1] + g.d[1] * (s - g.s)], d: g.d }; };
+  for (let k = 0; k < n; k++) {
+    const s0 = total * k / n, s1 = total * (k + 1) / n, m = at((s0 + s1) / 2), h = (s1 - s0) / 2 + 1, w = width / 2;
+    const [cx, cv] = m.p, [du, dv] = m.d;
+    const c = (i, j) => P(Math.max(0, Math.min(W, cx + du * i * h - dv * j * w)), Math.max(0, Math.min(D, cv + dv * i * h + du * j * w)));
+    emit([c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], k);
+  }
+}
+
+function buildFurniture(L, f, rise, cut) {
+  const def = LIB[f.obj], key = String(f.obj || "");
+  const W = Math.max(1, num(f.width, 50)), D = Math.max(1, num(f.depth, 50));
+  const W0 = num(def && def.width, W), D0 = num(def && def.depth, D);
+  const T = frame(num(f.x, 0), num(f.y, 0), num(f.angle, 0)), fl = f.flipH ? -1 : 1, y = L.elevation;
+  const M = (a, b) => T(a * fl, b);                              // centré, b < 0 : le dos
+  const P = (u, v) => M((u - W0 / 2) * W / W0, (v - D0 / 2) * D / D0);  // (u, v) du dessin
+  const w = W / 2, d = D / 2;
+  const col = rgb(def && def.color) || [.75, .75, .78], dark = shade(col, .78), metal = rgb("#555b66");
+  const Y = v => y + Math.min(v, cut);
+  const B = (a1, b1, a2, b2, h0, h1, c, o) => box(M, a1, b1, a2, b2, Y(h0), Y(h1), c, o);
+  const legs = (h, s, inset) => { for (const a of [-w + inset, w - inset - s]) for (const b of [-d + inset, d - inset - s]) B(a, b, a + s, b + s, 0, h, dark); };
+
+  const shapes = list(def && def.shapes), side = s => s[1] === "rect" && (num(s[4], 0) <= 0 || num(s[2], 0) >= W0);     // side : une roue, un rétroviseur
+  // les détails du dessin (formes et traits), posés à plat sur le dessus, à la hauteur h
+  let layer = 0;
+  const details = (some, h) => {
+    if (h >= cut) return;
+    for (const s of some) {
+      const fill = typeof s.fill === "string" ? s.fill.toUpperCase() : "";
+      if (s.fill && !s.open) {
+        const pts = shapePts(s);
+        if (pts.length < 3) continue;
+        const poly = pts.map(p => P(...p)), c = rgb(fill) || col;
+        if (side(s)) { prism(poly, Y(0), Y(Math.min(55, h)), c); continue; }
+        if (s[1] === "circle" && fill === "#7A8794" && num(s[4], 0) <= 2) {        // un robinet, son bec vers l'avant
+          prism(poly, Y(h), Y(h + 18), metal); box(P, s[2] - 1.2, s[3], s[2] + 1.2, s[3] + 13, Y(h + 16), Y(h + 18), metal); continue;
+        }
+        if (s[1] === "rect" && fill === "#2B2F3A" && /bureau|meuble_tv/.test(key)) {  // un écran, debout sur son pied
+          const u = (s[2] + s[4]) / 2, v = (s[3] + s[5]) / 2, top = h + (s[4] - s[2]) * .6 + 6;
+          box(P, u - 12, v - 5, u + 12, v + 5, Y(h), Y(h + 1.5), rgb(fill)); box(P, u - 3, v - 1, u + 3, v + 1, Y(h), Y(h + 8), rgb(fill));
+          box(P, s[2], v - 1.5, s[4], v + 1.5, Y(h + 6), Y(top), rgb(fill)); continue;
+        }
+        if (/bureau/.test(key) && fill === "#B8915F" && h > 60) prism(poly, Y(0), Y(h - 4), rgb(fill));                 // le caisson, dessous
+        layer++;
+        prism(poly, Y(h), Y(h + layer * .4), c, s.stroke === false ? { noEdge: true } : null);
+      } else if (s.stroke !== false) {
+        const [pts, closed] = strokePts(s);
+        // (une grande diagonale : un symbole du plan 2D, pas un détail de l'objet)
+        if (s[1] === "line" && Math.abs(s[4] - s[2]) > W0 * .5 && Math.abs(s[5] - s[3]) > D0 * .5) continue;
+        const q = pts.map(p => { const [a, b] = P(...p); return [a, Y(h) + layer * .4 + .3, b]; });
+        for (let i = 0; i + 1 < q.length; i++) line(q[i], q[i + 1]);
+        if (closed && q.length > 2) line(q[q.length - 1], q[0]);
+      }
+    }
+  };
+
+  // une voiture, d'après son dessin : la caisse, l'habitacle vitré, les roues, les phares et les feux
+  const car = () => {
+    const tall = /utilitaire|camping/.test(key), suv = /suv/.test(key), h = tall ? 220 : suv ? 165 : 145, hb = tall ? 95 : suv ? 90 : 80;
+    const GL = rgb("#9cc4e4"), TYRE = rgb("#2b2f3a"), HUB = rgb("#aeb6bf"), LIGHT = rgb("#fff3b0"), RED = rgb("#c62f28");
+    const at = (u, v, z) => { const [a, b] = P(u, v); return [a, Y(z), b]; };
+    const face = (a, b, c, d2, color, edge) => { quad(solid, a, b, c, d2, color); if (edge) { line(a, b); line(b, c); line(c, d2); line(d2, a); } };
+    const hull = shapes[0], r = num(hull && hull.r, 20), inner = shapes.slice(1);
+    prism(shapePts(hull).map(p => P(...p)), Y(28), Y(hb), col);
+    // l'habitacle : du bas du pare-brise au bas de la lunette, et le toit
+    const screens = inner.filter(s => s[1] === "poly").map(shapePts), top = inner.find(s => s[1] === "rect" && s[4] - s[2] > W0 * .5);
+    if (top && screens[0]) {
+      const lo = p => { const v = Math.min(...p.map(q => q[1])); return p.filter(q => q[1] === v).sort((a, b) => a[0] - b[0]); };
+      const hi = p => { const v = Math.max(...p.map(q => q[1])); return p.filter(q => q[1] === v).sort((a, b) => a[0] - b[0]); };
+      const [f0, f1] = lo(screens[0]), [r0, r1] = screens[1] ? hi(screens[screens.length - 1]) : [[top[2], top[5]], [top[4], top[5]]];
+      const F0 = at(...f0, hb), F1 = at(...f1, hb), R0 = at(...r0, hb), R1 = at(...r1, hb);
+      const a = at(top[2], top[3], h), b = at(top[4], top[3], h), c = at(top[4], top[5], h), e = at(top[2], top[5], h);
+      const roof = rgb(top.fill) || dark, sides = tall ? col : GL;
+      face(F0, F1, b, a, GL, true); face(R1, R0, e, c, screens[1] ? GL : col, true);
+      face(R0, F0, a, e, sides, true); face(F1, R1, c, b, sides, true);
+      prism(shapePts(top).map(p => P(...p)), Y(h - 2), Y(h + 2), roof);
+      if (tall) for (const u of [top[2] - 1.5, top[4] - 6]) box(P, u, top[3] + 18, u + 7.5, top[3] + 75, Y(hb + 20), Y(h - 45), GL);       // la vitre de la cabine
+      else for (const [B0, B1, T0, T1] of [[F0, R0, a, e], [F1, R1, b, c]]) {       // le montant entre les portes
+        const mid = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k), out = P(W0 / 2, 0).map((v, i) => (B0 === F0 ? P(0, 0) : P(W0, 0))[i] - v), n = Math.hypot(...out) || 1;
+        const push = p => [p[0] + out[0] / n * .6, p[1], p[2] + out[1] / n * .6];
+        face(push(mid(B0, B1, .5)), push(mid(B0, B1, .54)), push(mid(T0, T1, .54)), push(mid(T0, T1, .5)), col);
+      }
+      layer = 0; details(inner.filter(s => s !== top && s[1] !== "poly" && !side(s) && s.fill !== "#FFF3B0"), h + 2);
+    }
+    // l'avant et l'arrière : une bande qui suit l'arrondi de la caisse
+    const nose = u => { const q = u < r ? r - u : u > W0 - r ? u - W0 + r : 0; return r - Math.sqrt(Math.max(0, r * r - q * q)); };
+    const strip = (u1, u2, z1, z2, back, color, off) => {
+      const v = u => back ? D0 - nose(u) + off : nose(u) - off, n = 5, pt = k => u1 + (u2 - u1) * k / n;
+      for (let k = 0; k < n; k++) face(at(pt(k), v(pt(k)), z1), at(pt(k + 1), v(pt(k + 1)), z1), at(pt(k + 1), v(pt(k + 1)), z2), at(pt(k), v(pt(k)), z2), color);
+      const o = [[u1, z1], [u2, z1], [u2, z2], [u1, z2]].map(([u, z]) => at(u, v(u), z));
+      line(o[1], o[2]); line(o[3], o[0]);
+      for (let k = 0; k < n; k++) for (const z of [z1, z2]) line(at(pt(k), v(pt(k)), z), at(pt(k + 1), v(pt(k + 1)), z));
+    };
+    let lamps = inner.filter(s => s.fill === "#FFF3B0");
+    layer = 0; details(lamps, hb);                                      // vus de dessus, comme sur le plan
+    if (!lamps.length) lamps = [["", "", W0 * .08, 0, W0 * .23], ["", "", W0 * .77, 0, W0 * .92]].map(q => ({ 2: q[2], 4: q[4] }));
+    const z0 = hb - 25;
+    for (const s of lamps) { strip(s[2], s[4], z0, z0 + 16, false, LIGHT, 1); strip(s[2], s[4], z0, z0 + 14, true, RED, 1); }
+    strip(W0 * .32, W0 * .68, z0 + 1, z0 + 13, false, TYRE, 1);         // la calandre, les plaques
+    for (const back of [false, true]) { strip(W0 * .36, W0 * .64, 38, 49, back, WHITE, 1.5); strip(W0 * .06, W0 * .94, 28, 36, back, TYRE, 1); }
+    // les roues, et les rétroviseurs
+    const outer = inner.filter(side), wheels = outer.filter(s => s[5] - s[3] >= 35).map(s => (s[3] + s[5]) / 2);
+    const rad = tall ? 35 : suv ? 36 : 31;
+    const disc = (u, v, q, color) => { const p = k => at(u, v + q * D0 / D * Math.cos(k * Math.PI / 10), Math.max(0, rad + q * Math.sin(k * Math.PI / 10))); for (let k = 0; k < 20; k++) { tri(solid, at(u, v, rad), p(k), p(k + 1), color); line(p(k), p(k + 1)); } };
+    for (const v of wheels.length ? [...new Set(wheels)] : [D0 * .19, D0 * .79]) for (const [o, i, g] of [[-4, 16, -1], [W0 + 4, W0 - 16, 1]]) {
+      const p = (u, k) => at(u, v + rad * D0 / D * Math.cos(k * Math.PI / 10), Math.max(0, rad + rad * Math.sin(k * Math.PI / 10)));
+      for (let k = 0; k < 20; k++) quad(solid, p(o, k), p(o, k + 1), p(i, k + 1), p(i, k), TYRE);
+      disc(o, v, rad, TYRE); disc(i, v, rad, TYRE); disc(o + g * .6, v, rad * .58, HUB);
+    }
+    const seen = outer.filter(s => s[5] - s[3] < 35), mv = screens[0] ? Math.min(...screens[0].map(q => q[1])) + 22 : D0 * .3;
+    for (const s of seen.length ? seen : [{ 2: -9, 3: mv, 4: 0, 5: mv + 12 }, { 2: W0, 3: mv, 4: W0 + 9, 5: mv + 12 }]) {
+      const left = s[2] < 0;
+      box(P, left ? s[2] : s[2] - 14, s[3] + 3, left ? s[4] + 14 : s[4], s[3] + 7, Y(hb + 2), Y(hb + 5), TYRE);
+      box(P, left ? s[2] - 3 : s[2], s[3], left ? s[4] : s[4] + 3, s[3] + 10, Y(hb + 2), Y(hb + 15), col);
+    }
+  };
+
+  if (/tremie|velux|faitiere/.test(key)) return;           // le velux : sur le toit (buildVelux)
+  if (/escalier|colimacon|droit\d|quart_|demi_|balance|meunier|perron/.test(key)) {
+    stairs(key, def, P, W0, D0, y, /perron/.test(key) ? 51 : rise, cut); return;
+  }
+  if (/\/lit(\d|_superpose)/.test(key)) {
+    const one = base => {
+      B(-w, -d, w, d, base + 12, base + 30, WOOD);
+      B(-w + 3, -d + 8, w - 3, d - 3, base + 30, base + 48, WHITE);
+      const quilt = shapes.find(s => s[1] === "poly" && s.fill);        // la couette, son coin replié
+      if (quilt) prism(shapePts(quilt).map(p => P(...p)), Y(base + 48), Y(base + 53), col);
+      else B(-w + 2, -d + D * .32, w - 2, d - 2, base + 48, base + 53, col);
+      const pw = W > 120 ? (W - 30) / 2 : W - 20;
+      for (let k = 0; k < (W > 120 ? 2 : 1); k++) B(-w + 10 + k * (pw + 10), -d + 14, -w + 10 + k * (pw + 10) + pw, -d + 50, base + 48, base + 60, shade(col, 1.25));
+    };
+    B(-w, -d, w, -d + 6, 0, 95, WOOD);
+    one(0);
+    if (/superpose/.test(key)) {
+      one(120); legs(170, 6, 0);
+      for (const b of [-20, 20]) B(w, b - 2, w + 4, b + 2, 0, 170, WOOD);          // l'échelle
+      for (let k = 25; k < 170; k += 28) B(w + 1, -20, w + 3, 20, k, k + 3, WOOD);
+    } else legs(12, 6, 3);
+    return;
+  }
+  if (/canape_angle/.test(key)) {
+    const s = list(def && def.shapes);
+    prism(shapePts(s[0]).map(p => P(...p)), Y(8), Y(42), col);
+    prism(shapePts(s[1]).map(p => P(...p)), Y(42), Y(85), dark);
+    details(s.slice(2).filter(q => !q.fill), 42);
+    for (const q of s.slice(2)) if (q.fill) prism(shapePts(q).map(p => P(...p)), Y(42), Y(53), rgb(q.fill) || col);     // les coussins
+    return;
+  }
+  if (/canape|sejour\/fauteuil$|fauteuil_bascule/.test(key)) {
+    const arm = Math.min(18, W * .18);
+    B(-w, -d, w, d, 8, 40, col); B(-w, -d, w, -d + 20, 40, 85, dark);
+    B(-w, -d + 20, -w + arm, d, 40, 62, dark); B(w - arm, -d + 20, w, d, 40, 62, dark);
+    const seats = W > 190 ? 3 : W > 130 ? 2 : 1, sw = (W - 2 * arm) / seats;
+    for (let k = 0; k < seats; k++) B(-w + arm + k * sw + 1, -d + 21, -w + arm + (k + 1) * sw - 1, d - 2, 40, 48, shade(col, 1.08));
+    if (/bascule/.test(key)) details(shapes.slice(2, 3), 48);
+    legs(8, 5, 4); return;
+  }
+  if (/chaise_longue|bain/.test(key)) { details(shapes.slice(/bain/.test(def && def.name || "") ? 1 : 2), 40); B(-w, -d, w, d, 25, 40, col); B(-w, -d, w, -d + 25, 40, 70, dark); legs(25, 5, 4); return; }
+  if (/chaise|fauteuil_direction|tabouret/.test(key)) {
+    const stool = /tabouret/.test(key), seat = /haut/.test(def && def.name || "") || /cuisine\/tabouret/.test(key) ? 70 : 45;
+    B(-w + 4, -d + 4, w - 4, d - 4, seat - 5, seat + 2, col); legs(seat - 5, 4, 5);
+    if (!stool) B(-w + 4, -d + 3, w - 4, -d + 9, seat + 2, seat + 48, dark);
+    if (stool) details(shapes.slice(1), seat + 2);
+    if (/direction/.test(key)) for (const s of shapes.slice(2)) prism(shapePts(s).map(p => P(...p)), Y(seat + 18), Y(seat + 22), rgb(s.fill) || dark);     // les accoudoirs
+    return;
+  }
+  if (/table(6|4)$/.test(key)) {
+    const seats = list(def && def.shapes).filter(s => s[1] === "rect" && s.fill === "#8C6A4F");
+    const cy = D0 / 2;
+    for (const s of seats) {
+      const back = (s[3] + s[5]) / 2 < cy;
+      prism(shapePts(s).map(p => P(...p)), Y(40), Y(46), rgb("#8C6A4F"));
+      const v = back ? s[3] : s[5] - 5;
+      box(P, s[2], v, s[4], v + 5, Y(0), Y(90), rgb("#7a5c44"));
+    }
+    const top = /table6/.test(key) ? [0, 55, 180, 145] : [0, 45, 120, 125];
+    box(P, ...top, Y(71), Y(76), col);
+    for (const u of [top[0] + 6, top[2] - 12]) for (const v of [top[1] + 6, top[3] - 12]) box(P, u, v, u + 6, v + 6, Y(0), Y(71), dark);
+    details(shapes.filter(s => s[1] === "ellipse"), 76);
+    return;
+  }
+  if (/table_ronde|table_basse_ronde|table_ovale|table_jardin_ronde/.test(key)) {
+    const h = /basse/.test(key) ? 40 : 73;
+    prism(ellipsePts(M, 0, 0, w, d, 28), Y(h), Y(h + 4), col);
+    prism(ellipsePts(M, 0, 0, 6, 6, 10), Y(0), Y(h), dark);
+    details(shapes.slice(1), h + 4);
+    return;
+  }
+  if (/table_basse|table_jardin|table_reunion|table_cuisine|bureau|etabli|coiffeuse|langer/.test(key) && !/angle/.test(key)) {
+    const h = /basse/.test(key) ? 40 : /etabli|langer/.test(key) ? 90 : 74;
+    B(-w, -d, w, d, h - 4, h, col); legs(h - 4, 5, 3); details(shapes.slice(1), h); return;
+  }
+  if (/\/wc|urinoir/.test(key)) {
+    const hung = /suspendu|urinoir/.test(key) ? 18 : 0;
+    B(-w * .9, -d, w * .9, -d + D * .28, hung || 0, hung ? 60 : 80, WHITE);
+    prism(ellipsePts(M, 0, d - D * .35, w * .85, D * .35, 20), Y(hung), Y(42), WHITE);
+    prism(ellipsePts(M, 0, d - D * .35, w * .6, D * .27, 20), Y(42), Y(43), rgb("#cfe6f3"));
+    return;
+  }
+  if (/baignoire|spa|piscine/.test(key)) {
+    const h = /piscine/.test(key) ? 25 : /spa/.test(key) ? 80 : 55, m = 7;
+    B(-w, -d, w, -d + m, 0, h, WHITE); B(-w, d - m, w, d, 0, h, WHITE);
+    B(-w, -d + m, -w + m, d - m, 0, h, WHITE); B(w - m, -d + m, w, d - m, 0, h, WHITE);
+    B(-w + m, -d + m, w - m, d - m, 0, h - 10, rgb("#7fc4e8")); details(shapes.slice(2), h - 10);
+    if (/baignoire/.test(key)) { B(w - 14, -4, w - 1, -2, h, h + 12, metal); B(w - 14, 2, w - 1, 4, h, h + 12, metal); B(w - 20, -5, w - 13, 5, h + 9, h + 12, metal); }      // le robinet
+    return;
+  }
+  if (/douche/.test(key)) {
+    B(-w, -d, w, d, 0, 5, WHITE);
+    B(-w, d - 2, w * .3, d, 5, 200, GLASS, { glass: true });
+    B(-4, -d, 4, -d + 4, 100, 210, metal); B(-12, -d + 4, 12, -d + 26, 205, 210, metal);
+    details(shapes.filter(s => s[1] === "circle").map(s => ({ ...s, fill: "#8C94A0" })), 5); return;
+  }
+  if (/lavabo|lave_mains/.test(key)) {
+    B(-w * .2, -d, w * .2, -d + D * .4, 0, 78, WHITE); B(-w, -d, w, d, 78, 90, WHITE);
+    prism(ellipsePts(M, 0, D * .08, w * .7, d * .6, 20), Y(90), Y(90.5), rgb("#cfe6f3"), { noEdge: true }); details(shapes.slice(2), 90); return;
+  }
+  if (/radiateur|seche_serviettes/.test(key)) {
+    for (let a = -w; a < w - 4; a += 8) B(a, -d, a + 5, d, 15, /seche/.test(key) ? 150 : 75, WHITE);
+    return;
+  }
+  if (/plante|arbre|arbuste/.test(key)) {
+    const tree = /arbre/.test(key), h = tree ? 350 : /arbuste/.test(key) ? 110 : 120, trunk = tree ? 160 : 35, r = Math.min(w, d);
+    if (/plante/.test(key)) prism(ellipsePts(M, 0, 0, r * .55, r * .55, 14), Y(0), Y(35), rgb("#b5653f"));
+    else prism(ellipsePts(M, 0, 0, tree ? 18 : 6, tree ? 18 : 6, 10), Y(0), Y(trunk), rgb("#7a5536"));
+    for (let k = 0; k < 6; k++) {
+      const q = Math.sin(Math.PI * (k + .7) / 6.6) * r;
+      prism(ellipsePts(M, 0, 0, q, q, 12), Y(trunk + (h - trunk) * k / 6), Y(trunk + (h - trunk) * (k + 1) / 6), shade(rgb("#5f9b4c"), .85 + k * .05), { noEdge: true });
+    }
+    return;
+  }
+  if (/parasol/.test(key)) {
+    prism(ellipsePts(M, 0, 0, 3, 3, 8), Y(0), Y(215), metal);
+    for (let k = 0; k < 5; k++) prism(ellipsePts(M, 0, 0, w * (1 - k * .18), d * (1 - k * .18), 8), Y(210 + k * 8), Y(218 + k * 8), col);
+    return;
+  }
+  if (/vehicules\/(citadine|berline|suv|break|utilitaire|camping)|divers\/voiture/.test(key)) {
+    car(); 
+    return;
+  }
+  if (/velo|vtt|moto|scooter|trottinette/.test(key)) {
+    const r = Math.min(34, D * .2);
+    for (const b of [-d + r, d - r]) {                                  // les roues : pneu, jante ajourée
+      const at = (a, q, k) => { const [x, z] = M(a, b + q * Math.cos(k * Math.PI / 10)); return [x, Y(r + q * Math.sin(k * Math.PI / 10)), z]; }, in_ = r * .8;
+      for (let k = 0; k < 20; k++) {
+        for (const a of [-2, 2]) { quad(solid, at(a, r, k), at(a, r, k + 1), at(a, in_, k + 1), at(a, in_, k), TYREBLACK); if (k % 2 === 0) line(at(a, 2, k), at(a, in_, k)); }
+        for (const q of [r, in_]) quad(solid, at(-2, q, k), at(-2, q, k + 1), at(2, q, k + 1), at(2, q, k), TYREBLACK);
+      }
+    }
+    B(-4, -d + r, 4, d - r, r, r + 14, col); B(-w * .7, -d + r - 3, w * .7, -d + r + 3, r + 40, r + 46, metal);
+    B(-3, -d + r - 3, 3, -d + r + 3, r, r + 40, col);
+    let body = 0;
+    for (const s of shapes.filter(q => q[1] === "rect")) {               // le coffre ou le carénage, la batterie, la selle
+      const pts = shapePts(s).map(p => P(...p)), c = rgb(s.fill) || col, mid = (s[3] + s[5]) / 2;
+      if (s[4] - s[2] >= 25) { body = 70; prism(pts, Y(26), Y(body), c); }
+      else if (s.fill === "#1E6F65") prism(pts, Y(r + 14), Y(r + 28), c);
+      else if (body && /scooter/.test(key)) prism(pts, Y(body), Y(body + 8), c);
+      else { box(P, W0 / 2 - 1.5, mid - 1.5, W0 / 2 + 1.5, mid + 1.5, Y(r + 10), Y(r + 38), metal); prism(pts, Y(r + 38), Y(r + 44), s.fill === true ? TYREBLACK : c); }
+    }
+    return;
+  }
+  if (/hotte/.test(key)) { B(-w, -d, w, d, 160, 175, rgb("#b8bfc8")); B(-w * .35, -d, w * .35, -d + D * .5, 175, L.height, rgb("#b8bfc8")); return; }
+  if (/meuble_haut/.test(key)) { B(-w, -d, w, d, 145, 215, col); return; }
+
+  // cas général : les formes pleines du dessin, extrudées
+  const found = HEIGHTS.find(h => h[0].test(key));
+  const h = found ? found[1] : 75;
+  const base = shapes.findIndex(s => s.fill && !s.open && shapePts(s).length >= 3);
+  if (base < 0) { B(-w, -d, w, d, 0, h, col); return; }
+  prism(shapePts(shapes[base]).map(p => P(...p)), Y(0), Y(h), rgb(shapes[base].fill) || col);
+  details(shapes.filter((s, i) => i !== base), h);
+}
+
+// la forme du toit demandée : celle du plan si la case est cochée, sinon "0"
+const roofShape = () => $("roof").checked ? plan.roof.shape : "0";
+// ---------------------------------------------------------------- toit : sur le rectangle qui entoure les murs du dernier niveau
+const tileColor = () => rgb(plan.roof.tiles);
+function roofRise() {                 // hauteur du toit, pour le cadrage et le dessin
+  const L = groundLevel();
+  if (!L) return null;
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const w of L.walls) {
+    const h = w.thickness / 2;
+    a = Math.min(a, w.x1 - h, w.x2 - h); c = Math.max(c, w.x1 + h, w.x2 + h);
+    b = Math.min(b, w.y1 - h, w.y2 - h); d = Math.max(d, w.y1 + h, w.y2 + h);
+  }
+  const rise = plan.roof.height, slope = rise / (Math.min(c - a, d - b) / 2), over = plan.roof.overhang;
+  return { L, a, b, c, d, slope, over, rise };
+}
+function buildRoof(pans) {
+  const TILES = tileColor();
+  const r = roofRise();
+  if (!r) return;
+  const { L, a, b, c, d, slope, over, rise } = r;
+  const alongX = c - a >= d - b;                          // le faîtage suit le grand côté
+  const len = alongX ? c - a : d - b, half = (alongX ? d - b : c - a) / 2;
+  const u0 = alongX ? a : b, mid = alongX ? (b + d) / 2 : (a + c) / 2;
+  const top = L.elevation + L.height;
+  const P = (u, v, y) => alongX ? [u0 + u, y, mid + v] : [mid + v, y, u0 + u];   // u le long du faîtage, v en travers
+  const eave = top - over * slope + 6, ridge = top + rise + 6, e = half + over;
+  const hip = pans === 4 ? half : 0;                      // retrait des bouts du faîtage (4 pans)
+  const endOver = over;
+  // un pan : bord bas (g0, g1), bord haut (h0, h1) ; les rangs de tuiles en traits
+  const pan = (g0, g1, h1, h0, col) => {
+    quad(solid, g0, g1, h1, h0, col);
+    const n = Math.max(2, Math.round(Math.hypot(h0[0] - g0[0], h0[1] - g0[1], h0[2] - g0[2]) / 35));
+    const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + .6, p[2] + (q[2] - p[2]) * t];
+    for (let k = 0; k < n; k++) line(mix(g0, h0, k / n), mix(g1, h1, k / n));
+    line(g0, h0); line(g1, h1); line(h0, h1);
+  };
+  const lo = -endOver, hi = len + endOver;
+  const r0 = hip ? hip : lo, r1 = hip ? len - hip : hi;
+  for (const s of [-1, 1]) pan(P(lo, s * e, eave), P(hi, s * e, eave), P(r1, 0, ridge), P(r0, 0, ridge), TILES);
+  if (hip) {
+    for (const [end, apex] of [[lo, r0], [hi, r1]]) pan(P(end, -e, eave), P(end, e, eave), P(apex, 0, ridge), P(apex, 0, ridge), shade(TILES, .93));
+  } else {
+    for (const u of [0, len]) {                           // les pignons
+      tri(solid, P(u, -half, top), P(u, half, top), P(u, 0, top + rise), WALLCOL);
+      line(P(u, -half, top), P(u, half, top));
+    }
+  }
+}
+
+// Toit multipente : il part de toutes les façades du rez-de-chaussée et suit
+// son contour (les combles sont dessous). La faîtière est à la même hauteur
+// sur toutes les ailes : une aile étroite a une pente plus forte.
+// Des combles : un niveau sans mur extérieur épais (des cloisons seulement),
+// au-dessus d'un étage plein. Le toit se pose sur l'étage plein le plus haut.
+const isAttic = L => L.elevation > 0 && L.walls.length > 0 && L.walls.every(w => w.partition || w.thickness < 12);
+function groundLevel() {
+  const full = plan.levels.filter(l => l.walls.length && !isAttic(l));
+  return full[full.length - 1] || plan.levels.find(l => l.walls.length);
+}
+// La hauteur du dessous du toit au point (x, z) du plan.
+function roofCeiling() {                 // le plafond : l'épaisseur est prise perpendiculairement au pan
+  const top = roofSurface(), th = plan.roof.thickness;
+  return top && ((x, z) => {
+    const gx = (top(x + 5, z) - top(x - 5, z)) / 10, gz = (top(x, z + 5) - top(x, z - 5)) / 10;
+    return top(x, z) - th * Math.sqrt(1 + gx * gx + gz * gz);
+  });
+}
+function roofSurface() {                 // le dessus des tuiles
+  if (plan.roof.shape === "m") {
+    const r = roofField();
+    if (!r) return null;
+    const at = (i, j) => r.t[Math.max(0, Math.min(r.h, j)) * r.W + Math.max(0, Math.min(r.w, i))];
+    return (x, z) => {
+      const u = (x - r.a) / r.step, v = (z - r.b) / r.step, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+      const t = (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv;
+      return r.eave + t * r.top;
+    };
+  }
+  const r = roofRise();
+  if (!r) return null;
+  const alongX = r.c - r.a >= r.d - r.b, top = r.L.elevation + r.L.height;
+  return (x, z) => {
+    let d = alongX ? Math.min(z - r.b, r.d - z) : Math.min(x - r.a, r.c - x);
+    if (plan.roof.shape === "4") d = Math.min(d, x - r.a, r.c - x, z - r.b, r.d - z);
+    return top + Math.max(0, d) * r.slope;
+  };
+}
+// Un morceau de mur dont le haut suit le toit : découpé tous les 20 cm.
+function slopedWall(T, a1, a2, h, y0, y1, col, ceil) {
+  const n = Math.max(1, Math.ceil((a2 - a1) / 20));
+  const pt = (k, b) => { const p = T(a1 + (a2 - a1) * k / n, b); return { p, y: Math.max(y0, Math.min(y1, ceil(p[0], p[1]))) }; };
+  const V = (q, y) => [q.p[0], y, q.p[1]];
+  for (let k = 0; k < n; k++) {
+    const a = pt(k, -h), b = pt(k + 1, -h), c = pt(k + 1, h), d = pt(k, h);
+    if (Math.max(a.y, b.y, c.y, d.y) <= y0) continue;
+    quad(solid, V(a, a.y), V(b, b.y), V(c, c.y), V(d, d.y), col);
+    quad(solid, V(a, y0), V(b, y0), V(b, b.y), V(a, a.y), col);
+    quad(solid, V(d, y0), V(c, y0), V(c, c.y), V(d, d.y), col);
+    if (k === 0) quad(solid, V(a, y0), V(d, y0), V(d, d.y), V(a, a.y), col);
+    if (k === n - 1) quad(solid, V(b, y0), V(c, y0), V(c, c.y), V(b, b.y), col);
+    line(V(a, a.y), V(b, b.y)); line(V(d, d.y), V(c, c.y));
+  }
+}
+function roofField() {
+  const L = groundLevel(), Z = L && zones(L, []);
+  if (!Z) return null;
+  const { X, Y, nx, ny, cell } = Z, over = plan.roof.overhang;
+  const rects = [];
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (cell[j * nx + i] === -1) continue;
+    const q = [X[i] - over, Y[j] - over, X[i + 1] + over, Y[j + 1] + over];
+    rects.push(q);
+    a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]);
+  }
+  if (!rects.length) return null;
+  const step = Math.max(10, Math.max(c - a, d - b) / 400);
+  const w = Math.ceil((c - a) / step), h = Math.ceil((d - b) / step);
+  const inside = new Uint8Array(w * h);                // les cases sous le toit (contour élargi du débord)
+  for (const q of rects) {
+    const i0 = Math.max(0, Math.round((q[0] - a) / step)), i1 = Math.min(w, Math.round((q[2] - a) / step));
+    const j0 = Math.max(0, Math.round((q[1] - b) / step)), j1 = Math.min(h, Math.round((q[3] - b) / step));
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) inside[j * w + i] = 1;
+  }
+  const W = w + 1, H = h + 1, t = new Float32Array(W * H);   // t : 0 au bord, 1 à la faîtière
+  // Les ailes : les plus grands rectangles contenus dans le contour, larges
+  // d'au moins 2 m (les petits décrochements ne font pas de toit à part).
+  const minSide = Math.ceil(200 / step), wings = [], col = new Int32Array(w + 1);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) col[i] = inside[j * w + i] ? col[i] + 1 : 0;
+    const open = [];
+    for (let i = 0; i <= w; i++) {
+      let i0 = i;
+      while (open.length && open[open.length - 1].n >= col[i]) {
+        const q = open.pop();
+        i0 = q.i;
+        if (q.n === col[i]) continue;
+        let down = j + 1 < h;                       // pourrait descendre : pas encore maximal
+        for (let k = q.i; down && k < i; k++) down = !!inside[(j + 1) * w + k];
+        if (!down && Math.min(q.n, i - q.i) >= minSide) wings.push([q.i, j + 1 - q.n, i, j + 1]);
+      }
+      if (col[i] && !(open.length && open[open.length - 1].n === col[i])) open.push({ i: i0, n: col[i] });
+    }
+  }
+  if (!wings.length) return null;
+  const roofed = new Uint8Array(w * h);
+  // Chaque aile : faîtage le long de son grand côté. Au bout, la croupe
+  // recule comme celle de l'aile la plus large qui finit au même bord : la
+  // faîtière ne fait pas de décroché.
+  const parts = wings.map(r => ({ r, m: Math.min(r[2] - r[0], r[3] - r[1]) / 2 }));
+  // Le sens du faîtage (u : 0 est-ouest, 1 nord-sud). Une aile presque carrée
+  // prend celui de l'aile allongée qu'elle recouvre.
+  const side = (q, k) => q.r[k + 2] - q.r[k];
+  const shared = (p, q, k) => Math.min(p.r[k + 2], q.r[k + 2]) - Math.max(p.r[k], q.r[k]);
+  const long = q => Math.max(side(q, 0), side(q, 1)) / Math.min(side(q, 0), side(q, 1));
+  for (const q of parts) q.u = side(q, 0) >= side(q, 1) ? 0 : 1;
+  for (const q of parts) {
+    if (long(q) >= 1.25) continue;
+    let best = null, area = 0;
+    for (const o of parts) {
+      const s = Math.max(0, shared(o, q, 0)) * Math.max(0, shared(o, q, 1));
+      if (long(o) >= 1.25 && s > area) { best = o; area = s; }
+    }
+    if (best) q.u = best.u;
+  }
+  // Des ailes parallèles qui se recouvrent sont un même corps : une seule ligne
+  // de faîte, celle de la plus profonde, et les pans de l'autre côté sont plus
+  // raides ou plus doux (le grand pan qui descend sur l'arrière).
+  const group = parts.map((_, n) => n);
+  const find = n => group[n] === n ? n : (group[n] = find(group[n]));
+  parts.forEach((p, n) => parts.forEach((q, k) => {
+    const v = 1 - p.u;
+    if (k > n && p.u === q.u && shared(p, q, p.u) > 0 && shared(p, q, v) > Math.min(p.m, q.m)) group[find(k)] = find(n);
+  }));
+  parts.forEach((q, n) => {                         // vr : la place de la ligne de faîte en travers
+    const v = 1 - q.u;
+    q.mates = parts.filter((o, k) => find(k) === find(n));
+    const main = q.mates.reduce((a, b) => b.m > a.m ? b : a);
+    q.vr = (main.r[v] + main.r[v + 2]) / 2;
+    if (q.vr <= q.r[v] + 2 || q.vr >= q.r[v + 2] - 2) q.vr = (q.r[v] + q.r[v + 2]) / 2;
+  });
+  // Les poinçons (objets « Poinçon », à n'importe quel niveau) : chacun porte la
+  // pointe de faîtière la plus proche, ce qui change la pente des pans.
+  for (const mark of plan.levels.flatMap(l => l.furniture).filter(f => /faitiere/.test(String(f.obj)))) {
+    const p = [(num(mark.x, 0) - a) / step, (num(mark.y, 0) - b) / step];
+    const far = q => {                                 // la distance à la pointe la plus proche de l'aile
+      const u = q.u, at = x => { const e = []; e[u] = x; e[1 - u] = q.vr; return Math.hypot(p[0] - e[0], p[1] - e[1]); };
+      return Math.min(at(q.r[u] + q.m), at(q.r[u + 2] - q.m));
+    };
+    const host = parts.filter(q => p[0] >= q.r[0] && p[0] <= q.r[2] && p[1] >= q.r[1] && p[1] <= q.r[3])
+      .sort((s, o) => far(s) - far(o) || o.m - s.m)[0];
+    if (!host) continue;
+    const u = host.u, v = 1 - u, main = host.mates.reduce((s, o) => o.m > s.m ? o : s);
+    const end = p[u] > (main.r[u] + main.r[u + 2]) / 2 ? 'peak1' : 'peak0';
+    // en travers, la pointe reste au milieu de la largeur ; seulement pour les
+    // parties où il est (pas une partie qui commence plus loin), et de deux
+    // pointes du même côté, la plus éloignée
+    for (const q of host.mates) {
+      if (p[u] <= q.r[u] || p[u] >= q.r[u + 2]) continue;
+      q[end] = q[end] === undefined ? p[u] : end === 'peak0' ? Math.min(q[end], p[u]) : Math.max(q[end], p[u]);
+    }
+  }
+  let half = 0;
+  parts.forEach(q => {
+    const [i0, j0, i1, j1] = q.r, u = q.u, v = 1 - u, { mates, vr } = q;
+    // La croupe : dans un même corps, celle de la partie la moins profonde ;
+    // sinon celle de l'aile la plus large qui finit au même bord.
+    const end = at => {
+      const same = mates.filter(o => Math.abs(o.r[at] - q.r[at]) <= 3);
+      if (mates.length > 1) return Math.min(...same.map(o => o.m));
+      let best = q.m;
+      for (const o of parts)
+        if (Math.abs(o.r[at] - q.r[at]) <= 3 && o.r[v] < q.r[v + 2] && o.r[v + 2] > q.r[v]) best = Math.max(best, o.m);
+      return best;
+    };
+    let e0 = end(u), e1 = end(u + 2);
+    // Une aile en travers d'une plus large va jusqu'à sa faîtière.
+    for (const o of parts) {
+      if (o.u === u || o.m < q.m || shared(o, q, 0) <= 0 || shared(o, q, 1) <= 0 || vr < o.r[v] || vr > o.r[v + 2]) continue;
+      if (o.vr > q.r[u] && o.vr < q.r[u] + e0) e0 = o.vr - q.r[u];
+      if (o.vr < q.r[u + 2] && o.vr > q.r[u + 2] - e1) e1 = q.r[u + 2] - o.vr;
+    }
+    const len = q.r[u + 2] - q.r[u];
+    if (e0 + e1 > len) e0 = e1 = len / 2;
+    if (q.peak0 !== undefined || q.peak1 !== undefined) {   // les poinçons : la faîtière y finit
+      const fit = x => Math.max(1, Math.min(len - 1, x));
+      if (q.peak0 !== undefined) e0 = fit(q.peak0 - q.r[u]);
+      if (q.peak1 !== undefined) e1 = fit(q.r[u + 2] - q.peak1);
+      // sans jamais couper la faîtière d'une aile en travers (si elle passe
+      // dans celle-ci : une faîtière à côté ne ramène pas la croupe au mur)
+      for (const o of parts) {
+        if (o.u === u || shared(o, q, 0) <= 0 || shared(o, q, 1) <= 0 || vr < o.r[v] || vr > o.r[v + 2]) continue;
+        if (o.vr <= q.r[u] || o.vr >= q.r[u + 2]) continue;
+        if (o.vr < (q.r[u] + q.r[u + 2]) / 2) { if (q.peak0 !== undefined) e0 = Math.min(e0, fit(o.vr - q.r[u])); }
+        else if (q.peak1 !== undefined) e1 = Math.min(e1, fit(q.r[u + 2] - o.vr));
+      }
+      if (e0 + e1 > len) {
+        if (q.peak1 === undefined) e1 = len - e0; else if (q.peak0 === undefined) e0 = len - e1; else e0 = e1 = len / 2;
+      }
+    }
+    q.ridge = [];
+    q.ridge[v] = q.ridge[v + 2] = vr;
+    q.ridge[u] = q.r[u] + e0; q.ridge[u + 2] = q.r[u + 2] - e1;
+    half = Math.max(half, q.m);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * W + i, p = [i, j];
+      t[k] = Math.max(t[k], Math.min(1, (p[v] - q.r[v]) / (vr - q.r[v]), (q.r[v + 2] - p[v]) / (q.r[v + 2] - vr),
+        (p[u] - q.r[u]) / e0, (q.r[u + 2] - p[u]) / e1));
+      if (i < i1 && j < j1) roofed[j * w + i] = 1;
+    }
+  });
+  const at = (i, j) => i >= 0 && j >= 0 && i < w && j < h && roofed[j * w + i];
+  // Une seule faîtière, sans creux : les faîtes des ailes qui ne se touchent
+  // pas sont reliés (toujours le plus proche), à la même hauteur.
+  const ridges = parts.map(q => ({ r: q.ridge, m: q.m }));
+  const gap = (p, q) => Math.hypot(Math.max(0, p[0] - q[2], q[0] - p[2]), Math.max(0, p[1] - q[3], q[1] - p[3]));
+  const done = [ridges.shift()], links = [];
+  while (ridges.length) {
+    let best = null;
+    ridges.forEach((q, n) => { for (const p of done) { const g = gap(p.r, q.r); if (!best || g < best.g) best = { g, p, q, n }; } });
+    const { g, p, q, n } = best;
+    ridges.splice(n, 1); done.push(q);
+    if (g < .01) continue;
+    // les deux points les plus proches, joints en équerre
+    const near = k => p.r[k] > q.r[k + 2] ? [p.r[k], q.r[k + 2]] : q.r[k] > p.r[k + 2] ? [p.r[k + 2], q.r[k]]
+      : Array(2).fill((Math.max(p.r[k], q.r[k]) + Math.min(p.r[k + 2], q.r[k + 2])) / 2);
+    const [x0, x1] = near(0), [y0, y1] = near(1), lo = Math.min(p.m, q.m), m = Math.max(p.m, q.m);
+    links.push({ r: [Math.min(x0, x1), y0, Math.max(x0, x1), y0], m, lo }, { r: [x1, Math.min(y0, y1), x1, Math.max(y0, y1)], m, lo });
+  }
+  const edge = new Float32Array(W * H);                       // distance au bord du toit (en cases)
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) edge[j * W + i] = at(i - 1, j - 1) && at(i, j - 1) && at(i - 1, j) && at(i, j) ? 1e9 : 0;
+  const from = (k, i, j) => { if (i >= 0 && j >= 0 && i < W && j < H) edge[k] = Math.min(edge[k], edge[j * W + i] + 1); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; from(k, i - 1, j); from(k, i - 1, j - 1); from(k, i, j - 1); from(k, i + 1, j - 1); }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const k = j * W + i; from(k, i + 1, j); from(k, i + 1, j + 1); from(k, i, j + 1); from(k, i - 1, j + 1); }
+  for (const { r, m, lo } of links)
+    for (let k = 0; k < W * H; k++) {
+      const i = k % W, j = (k / W) | 0, d = Math.max(r[0] - i, i - r[2], r[1] - j, j - r[3], 0);
+      t[k] = Math.max(t[k], Math.min(1 - d / m, edge[k] / lo));
+    }
+  // la même faîtière partout, à la hauteur demandée au-dessus des murs
+  const rise = plan.roof.height, slope = rise / (half * step - over), eave = L.elevation + L.height - over * slope + 6;
+  return { L, a, b, step, w, h, W, t, at, slope, top: L.elevation + L.height + rise - eave, eave, rise };
+}
+function buildRoofMulti() {
+  const TILES = tileColor();
+  const r = roofField();
+  if (!r) return;
+  const { a, b, step, w, h, W, t: part, at, slope, top, eave } = r;
+  const P = (i, j) => [a + i * step, eave + part[j * W + i] * top, b + j * step];
+  const ROW = 28 * Math.sin(Math.atan(slope));          // un rang de tuiles (en hauteur)
+  const face = (p, q, s) => {
+    tri(solid, p, q, s, TILES);
+    const lo = Math.min(p[1], q[1], s[1]), hi = Math.max(p[1], q[1], s[1]);
+    for (let y = eave + Math.ceil((lo - eave) / ROW + .001) * ROW; y < hi; y += ROW) {
+      const cut = [];
+      for (const [m, n] of [[p, q], [q, s], [s, p]]) if ((m[1] - y) * (n[1] - y) < 0) {
+        const t = (y - m[1]) / (n[1] - m[1]);
+        cut.push([m[0] + (n[0] - m[0]) * t, y + .6, m[2] + (n[2] - m[2]) * t]);
+      }
+      if (cut.length === 2) line(cut[0], cut[1]);
+    }
+  };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!at(i, j)) continue;
+    const p = P(i, j), q = P(i + 1, j), s = P(i + 1, j + 1), t = P(i, j + 1);
+    // la case est coupée le long de l'arête (arêtier, noue)
+    if (Math.abs(p[1] - s[1]) >= Math.abs(q[1] - t[1])) { face(p, s, q); face(p, t, s); }
+    else { face(p, t, q); face(q, t, s); }
+    if (!at(i - 1, j)) line(p, t);
+    if (!at(i + 1, j)) line(q, s);
+    if (!at(i, j - 1)) line(p, q);
+    if (!at(i, j + 1)) line(t, s);
+  }
+}
+
+// Les velux : les objets « velux » posés sur le plan (à n'importe quel niveau),
+// dessinés sur le toit à la verticale de leur place. Découpés en petits
+// morceaux qui suivent la pente.
+function buildVelux() {
+  const top = roofSurface();
+  if (!top) return;
+  for (const L of plan.levels) for (const f of L.furniture) {
+    if (!/velux/.test(String(f.obj))) continue;
+    const T = frame(num(f.x, 0), num(f.y, 0), num(f.angle, 0)), w = num(f.width, 78) / 2, d = num(f.depth, 98) / 2;
+    const P = (a, b, lift) => { const [x, z] = T(a, b); return [x, top(x, z) + lift, z]; };
+    // Les cotes du velux se mesurent sur le pan : vues du plan, elles sont
+    // raccourcies par la pente (selon la largeur, ka ; la hauteur, kb).
+    const k = (a, b) => 1 / Math.hypot(1, (P(a, b, 0)[1] - P(-a, -b, 0)[1]) / (2 * Math.hypot(a, b)));
+    const ka = k(20, 0), kb = k(0, 20);
+    const panel = (hw, hd, lift, col) => {
+      const n = 6, at = (i, j) => P((-hw + 2 * hw * i / n) * ka, (-hd + 2 * hd * j / n) * kb, lift);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) quad(solid, at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), col);
+      for (let i = 0; i < n; i++) { line(at(i, 0), at(i + 1, 0)); line(at(i, n), at(i + 1, n)); line(at(0, i), at(0, i + 1)); line(at(n, i), at(n, i + 1)); }
+    };
+    panel(w, d, 5, rgb("#8a949e"));                                   // le cadre
+    panel(Math.max(1, w - 7), Math.max(1, d - 7), 7, rgb("#b8d8f0")); // la vitre
+  }
+}
+
+// ---------------------------------------------------------------- construction de la scène
+let plan, labels = [], counts = [0, 0, 0], bbox;
+function build() {
+  solid = []; glass = []; lines = []; labels = [];
+  const sel = +$("level").value, cut = +$("cut").value;
+  $("cutv").textContent = cut + " cm";
+  const multi = roofShape() === "m" && (sel < 0 || plan.levels.length === 1) && cut >= +$("cut").max;
+  const base = multi && groundLevel();
+  const shown = plan.levels.map((L, i) => ({ L, i })).filter(q => sel < 0 || q.i <= sel)
+    .filter(q => !(base && q.L.elevation >= base.elevation + base.height));   // les combles : sous le toit
+  for (const { L, i } of shown) {
+    const top = sel < 0 ? i === plan.levels.length - 1 : i === sel;
+    const h = top ? cut : L.height;            // les niveaux du dessous restent entiers
+    const voids = L.furniture.filter(f => /tremie/.test(String(f.obj))).map(f => {
+      const T = frame(num(f.x, 0), num(f.y, 0), num(f.angle, 0)), w = num(f.width, 90) / 2, d = num(f.depth, 300) / 2;
+      return [T(-w, -d), T(w, -d), T(w, d), T(-w, d)];
+    });
+    const mine = [];
+    buildFloor(L, voids, mine);
+    if (top || sel < 0 && plan.levels.length === 1) labels.push(...mine);
+    buildWalls(L, h, isAttic(L) ? roofCeiling() : null);
+    if ($("furn").checked) {
+      const up = plan.levels[i + 1], rise = up && up.elevation > L.elevation ? up.elevation - L.elevation : L.height + FLOOR;
+      for (const f of L.furniture) buildFurniture(L, f, rise, top ? Math.max(h, 100) : 1e5);
+    }
+  }
+  const pans = +roofShape() || 0;
+  if (multi) { buildRoofMulti(); buildVelux(); labels = []; }
+  if (pans && (sel < 0 || plan.levels.length === 1) && cut >= +$("cut").max) { buildRoof(pans); buildVelux(); labels = []; }
+  // terrain
+  const b = bbox, y = -FLOOR - 1;
+  if (plan.levels.some((L, i) => L.elevation === 0 && (sel < 0 || i <= sel)))
+    quad(solid, [b[0] - 500, y, b[1] - 500], [b[0] - 500, y, b[3] + 500], [b[2] + 500, y, b[3] + 500], [b[2] + 500, y, b[1] - 500], [.66, .74, .55]);
+  upload();
+  $("labels").innerHTML = "";
+  for (const l of labels) {
+    const e = document.createElement("div"); e.className = "lb"; e.textContent = l.name;
+    if (l.m2) { const s = document.createElement("small"); s.textContent = l.m2; e.appendChild(s); }
+    $("labels").appendChild(e); l.el = e;
+  }
+  draw();
+}
+
+// ---------------------------------------------------------------- WebGL
+const cv = $("cv"), gl = cv.getContext("webgl", { antialias: true });
+let prog, loc = {}, bufs;
+function initGL() {
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, "attribute vec3 p,n,c; uniform mat4 m; varying vec3 vn,vc; void main(){ vn=n; vc=c; gl_Position=m*vec4(p,1.); }"));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 vn,vc; uniform float alpha,lit; void main(){ float k=1.; if(lit>.5){ vec3 n=normalize(vn); k=.56+.34*abs(dot(n,normalize(vec3(.35,.85,.55))))+.12*abs(n.x); } gl_FragColor=vec4(vc*k,alpha); }"));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  for (const a of ["p", "n", "c"]) { loc[a] = gl.getAttribLocation(prog, a); gl.enableVertexAttribArray(loc[a]); }
+  for (const u of ["m", "alpha", "lit"]) loc[u] = gl.getUniformLocation(prog, u);
+  bufs = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
+}
+function upload() {
+  [solid, glass, lines].forEach((m, k) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[k]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m), gl.STATIC_DRAW); counts[k] = m.length / 9; });
+}
+
+// ---------------------------------------------------------------- caméra
+const cam = { yaw: 0, pitch: .9, dist: 1500, t: [0, 0, 0], pos: [0, 0, 0] };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+let mvp;
+function matrix() {
+  const walking = $("walk").checked;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const dir = [Math.sin(cam.yaw) * cp, sp, Math.cos(cam.yaw) * cp];     // de la cible vers l'œil
+  const eye = walking ? cam.pos : [cam.t[0] + dir[0] * cam.dist, cam.t[1] + dir[1] * cam.dist, cam.t[2] + dir[2] * cam.dist];
+  const z = dir, x = norm([Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)]), y = cross(z, x);
+  const view = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+  const f = 1 / Math.tan((walking ? 75 : 45) * Math.PI / 360), near = walking ? 5 : 20, far = 60000;
+  const pr = [f * cv.height / cv.width, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
+  const r = new Array(16);
+  for (let c = 0; c < 4; c++) for (let q = 0; q < 4; q++) r[c * 4 + q] = pr[q] * view[c * 4] + pr[4 + q] * view[c * 4 + 1] + pr[8 + q] * view[c * 4 + 2] + pr[12 + q] * view[c * 4 + 3];
+  return r;
+}
+function draw() {
+  // la boussole : le nord du plan, vu d'où l'on regarde
+  $("needle").setAttribute("transform", "rotate(" + ((plan ? plan.north : 0) + cam.yaw * 180 / Math.PI) + ")");
+  const dpr = window.devicePixelRatio || 1, W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H);
+  gl.clearColor(.81, .88, .93, 1);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  mvp = matrix();
+  gl.uniformMatrix4fv(loc.m, false, new Float32Array(mvp));
+  const use = k => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[k]); ["p", "n", "c"].forEach((a, i) => gl.vertexAttribPointer(loc[a], 3, gl.FLOAT, false, 36, i * 12)); };
+  gl.disable(gl.BLEND); gl.uniform1f(loc.alpha, 1); gl.uniform1f(loc.lit, 1);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+  use(0); gl.drawArrays(gl.TRIANGLES, 0, counts[0]);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.uniform1f(loc.lit, 0); use(2); gl.drawArrays(gl.LINES, 0, counts[2]);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(loc.alpha, .38); gl.uniform1f(loc.lit, 1); use(1); gl.drawArrays(gl.TRIANGLES, 0, counts[1]);
+  gl.depthMask(true);
+  const show = $("names").checked && !$("walk").checked;
+  for (const l of labels) {
+    const p = l.p, w = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
+    const x = (mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12]) / w, y = (mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13]) / w;
+    l.el.style.display = show && w > 0 ? "" : "none";
+    l.el.style.left = (x + 1) / 2 * cv.clientWidth + "px";
+    l.el.style.top = (1 - y) / 2 * cv.clientHeight + "px";
+  }
+  drawMini();
+}
+
+// ---------------------------------------------------------------- mini-plan 2D (visite à pied)
+// Le niveau visité vu de dessus, comme dans homedit ; un clic y déplace le visiteur.
+const mini = $("mini");
+let miniBack = null, miniKey = "", miniView = null;
+function miniLevel() {                   // le niveau où l'on a les pieds
+  let r = plan.levels[0];
+  for (const L of plan.levels) if (L.elevation <= cam.pos[1] - 100) r = L;
+  return r;
+}
+function miniPlan(L, w, h, dpr, s, ox, oy) {      // le fond : sols, meubles, murs, ouvertures, noms
+  const c = document.createElement("canvas"); c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d");
+  const css = v => "rgb(" + v.map(q => Math.round(q * 255)).join(",") + ")";
+  const world = () => g.setTransform(s * dpr, 0, 0, s * dpr, ox * dpr, oy * dpr);
+  const px = 1 / s;                      // un pixel, en cm du plan
+  world();
+  const Z = zones(L, []);
+  if (Z) for (let j = 0; j < Z.ny; j++) for (let i = 0; i < Z.nx; i++) {
+    const v = Z.cell[j * Z.nx + i];
+    if (v <= 0) continue;
+    g.fillStyle = css(FLOORS[(v - 1) % FLOORS.length].map(q => q + (1 - q) * .45));
+    g.fillRect(Z.X[i], Z.Y[j], Z.X[i + 1] - Z.X[i] + px * .5, Z.Y[j + 1] - Z.Y[j] + px * .5);
+  }
+  if ($("furn").checked) {
+    g.lineWidth = px * .8; g.strokeStyle = "rgba(70,80,95,.55)"; g.fillStyle = "rgba(255,255,255,.4)";
+    for (const f of L.furniture) {
+      const T = frame(num(f.x, 0), num(f.y, 0), num(f.angle, 0)), a = num(f.width, 50) / 2, b = num(f.depth, 50) / 2;
+      g.beginPath(); for (const p of [[-a, -b], [a, -b], [a, b], [-a, b]]) g.lineTo(...T(...p));
+      g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  g.strokeStyle = "#3c465a";
+  for (const w of L.walls) { g.lineWidth = Math.max(w.thickness, px * 1.5); g.beginPath(); g.moveTo(w.x1, w.y1); g.lineTo(w.x2, w.y2); g.stroke(); }
+  for (const o of L.openings) {
+    const q = hostOf(L, o), th = Math.max(q ? q.thickness : 10, px * 1.5) / 2 + px * .3;
+    const T = frame(num(o.x, 0), num(o.y, 0), num(o.angle, 0)), hw = num(o.width, 80) / 2;
+    g.fillStyle = o.type === "window" || o.type === "frenchdoor" ? "#8fc4ea" : "#ffffff";
+    g.beginPath(); for (const p of [[-hw, -th], [hw, -th], [hw, th], [-hw, th]]) g.lineTo(...T(...p));
+    g.closePath(); g.fill();
+  }
+  if ($("names").checked) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.font = "10px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    // les grandes pièces d'abord ; un nom qui en toucherait un autre est omis
+    const areaOf = r => {
+      if (!Z) return 0;
+      const i = Z.X.findIndex(v => v > num(r.x, 0)) - 1, j = Z.Y.findIndex(v => v > num(r.y, 0)) - 1;
+      return i >= 0 && j >= 0 && Z.area[Z.cell[j * Z.nx + i]] || 0;
+    };
+    const put = [];
+    for (const r of [...L.rooms].sort((p, q) => areaOf(q) - areaOf(p))) {
+      const x = num(r.x, 0) * s + ox, y = num(r.y, 0) * s + oy, hw = g.measureText(String(r.name || "")).width / 2 + 1;
+      if (put.some(q => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < 11)) continue;
+      put.push({ x, y, hw });
+      g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.85)"; g.strokeText(String(r.name || ""), x, y);
+      g.fillStyle = "#14327d"; g.fillText(String(r.name || ""), x, y);
+    }
+  }
+  return c;
+}
+function drawMini() {
+  const on = plan && $("walk").checked;
+  mini.style.display = on ? "block" : "none";
+  if (!on) return;
+  const L = miniLevel(), dpr = window.devicePixelRatio || 1, M = 10, b = bbox;
+  const bw = Math.max(100, b[2] - b[0]) + 40, bh = Math.max(100, b[3] - b[1]) + 40;      // 40 : l'épaisseur des murs
+  const s = Math.min((Math.min(320, cv.clientWidth * .45) - 2 * M) / bw, (Math.min(280, cv.clientHeight * .4) - 2 * M) / bh);
+  if (!(s > 0)) return;
+  const w = Math.round(bw * s + 2 * M), h = Math.round(bh * s + 2 * M), ox = M + (20 - b[0]) * s, oy = M + (20 - b[1]) * s;
+  const key = [plan.levels.indexOf(L), w, h, dpr, $("furn").checked, $("names").checked].join();
+  if (!miniBack || key !== miniKey) {
+    miniBack = miniPlan(L, w, h, dpr, s, ox, oy); miniKey = key;
+    mini.width = miniBack.width; mini.height = miniBack.height; mini.style.width = w + "px"; mini.style.height = h + "px";
+  }
+  miniView = { s, ox, oy };
+  const g = mini.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mini.width, mini.height); g.drawImage(miniBack, 0, 0);
+  // le visiteur (ramené au bord s'il sort du cadre) et son champ de vision
+  const x = Math.max(7, Math.min(w - 7, cam.pos[0] * s + ox)), y = Math.max(7, Math.min(h - 7, cam.pos[2] * s + oy));
+  const half = Math.atan(Math.tan(75 * Math.PI / 360) * cv.width / cv.height), R = 46;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.translate(x, y); g.rotate(-cam.yaw);           // le haut = devant
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, R);
+  grad.addColorStop(0, "rgba(220,60,50,.55)"); grad.addColorStop(1, "rgba(220,60,50,0)");
+  g.fillStyle = grad; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / 2 - half, -Math.PI / 2 + half); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath();
+  g.lineWidth = 2.5; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.stroke(); g.fillStyle = "#dc3c32"; g.fill();
+}
+function miniGo(e) {
+  const r = mini.getBoundingClientRect(), v = miniView;
+  if (!v) return;
+  cam.pos[0] = (e.clientX - r.left - mini.clientLeft - v.ox) / v.s; cam.pos[2] = (e.clientY - r.top - mini.clientTop - v.oy) / v.s;
+  draw();
+}
+mini.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); mini.setPointerCapture(e.pointerId); miniGo(e); cv.focus(); });
+mini.addEventListener("pointermove", e => { if (mini.hasPointerCapture(e.pointerId)) miniGo(e); });
+function fit(topView) {
+  const b = bbox, size = Math.max(b[2] - b[0], b[3] - b[1], 300);
+  const sel = +$("level").value, L = plan.levels[sel < 0 ? 0 : sel];
+  cam.t = [(b[0] + b[2]) / 2, L.elevation + 50, (b[1] + b[3]) / 2];
+  const narrow = Math.max(1, cv.clientHeight / cv.clientWidth);
+  cam.dist = size * (topView ? 1.6 : 1.75) * narrow;
+  if (roofShape() !== "0" && (sel < 0 || plan.levels.length === 1)) {
+    const r = roofShape() === "m" ? roofField() : roofRise();
+    if (r) { cam.t[1] = (r.L.elevation + r.L.height + r.rise) / 2; cam.dist *= 1.1; }
+  }
+  cam.yaw = 0; cam.pitch = topView ? 1.5707 : .9;
+}
+function setMode() {
+  const walking = $("walk").checked;
+  if (walking) {
+    const sel = +$("level").value, L = plan.levels[sel < 0 ? 0 : sel], r = L.rooms[L.rooms.length - 1];
+    cam.pos = [r ? r.x : (bbox[0] + bbox[2]) / 2, L.elevation + 165, r ? r.y : (bbox[1] + bbox[3]) / 2];
+    cam.pitch = .05; cam.yaw = 0;
+    $("cut").value = $("cut").max;
+  } else fit(false);
+  $("help").textContent = walking
+    ? "Glisser ou ← → : tourner · ↑ ↓ ou Z S : marcher · Q D : pas de côté · Page préc. / suiv. : regarder haut / bas · clic sur le mini-plan : s'y placer"
+    : "Glisser : tourner · clic droit ou Maj + glisser : déplacer · + et − : zoom";
+  build(); cv.focus();
+}
+
+function walk(forward, side) {
+  cam.pos[0] += -Math.sin(cam.yaw) * forward + Math.cos(cam.yaw) * side;
+  cam.pos[2] += -Math.cos(cam.yaw) * forward - Math.sin(cam.yaw) * side;
+}
+const pointers = new Map();
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); cv.focus(); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey }); });
+for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, e => pointers.delete(e.pointerId));
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (pointers.size === 2) {                                   // deux doigts : zoom
+    const o = [...pointers.values()].find(q => q !== p);
+    const before = Math.hypot(p.x - o.x, p.y - o.y), after = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+    if (after > 0) cam.dist = Math.min(20000, Math.max(100, cam.dist * before / after));
+  } else if ($("walk").checked) {
+    cam.yaw += dx * .005; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + dy * .005));
+  } else if (p.pan) {
+    const k = cam.dist / cv.clientHeight * .83, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), up = Math.max(.35, Math.sin(cam.pitch));
+    cam.t[0] -= (c * dx + s * dy / up) * k; cam.t[2] -= (-s * dx + c * dy / up) * k;
+  } else {
+    cam.yaw -= dx * .007; cam.pitch = Math.max(.02, Math.min(1.5707, cam.pitch + dy * .007));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  draw();
+});
+// k > 0 : on s'approche ; à pied : on avance
+function zoom(k) {
+  if ($("walk").checked) walk(k * 30, 0);
+  else cam.dist = Math.min(20000, Math.max(100, cam.dist * Math.exp(-k * .12)));
+  draw();
+}
+cv.addEventListener("wheel", e => { e.preventDefault(); zoom(-Math.sign(e.deltaY)); }, { passive: false });
+// boutons + et − : un clic = un cran, maintenu = en continu
+for (const [id, k] of [["zin", 1], ["zout", -1]]) {
+  const bt = $(id);
+  let wait, rep;
+  const stop = () => { clearTimeout(wait); clearInterval(rep); };
+  bt.addEventListener("pointerdown", e => { if (e.button) return; stop(); bt.setPointerCapture(e.pointerId); zoom(k); wait = setTimeout(() => rep = setInterval(() => zoom(k), 60), 300); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) bt.addEventListener(t, stop);
+  bt.addEventListener("click", e => { if (e.detail === 0) zoom(k); });      // au clavier
+}
+// touches + et - (rangée du haut ou pavé numérique)
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key === "+" || e.key === "=" ? 1 : e.key === "-" ? -1 : 0;
+  if (k) { e.preventDefault(); zoom(k); }
+});
+// e.code : la place de la touche, ZQSD sur un clavier AZERTY = WASD
+cv.addEventListener("keydown", e => {
+  if (!$("walk").checked || e.ctrlKey || e.metaKey || e.altKey) return;
+  // tourner la tête : gauche / droite, haut / bas (3° par appui)
+  const r = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], PageUp: [0, -1], PageDown: [0, 1] }[e.code];
+  if (r) {
+    e.preventDefault(); cam.yaw += r[0] * Math.PI / 60; cam.pitch = Math.max(-1.3, Math.min(1.3, cam.pitch + r[1] * Math.PI / 60));
+    draw(); return;
+  }
+  const k = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] }[e.code];
+  if (!k) return;
+  e.preventDefault(); walk(k[0] * 20, k[1] * 20); draw();
+});
+addEventListener("resize", draw);
+
+// ---------------------------------------------------------------- chargement
+function setPlan(p) {
+  plan = p; miniBack = null;
+  const pts = p.levels.flatMap(L => L.walls.flatMap(w => [[w.x1, w.y1], [w.x2, w.y2]]));
+  bbox = pts.length ? [Math.min(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[0])), Math.max(...pts.map(q => q[1]))] : [0, 0, 500, 500];
+  $("title").textContent = p.name;
+  levelBefore = null;
+  const s = $("level"); s.innerHTML = "";
+  p.levels.forEach((L, i) => s.add(new Option(L.name || "Niveau " + (i + 1), i)));
+  if (p.levels.length > 1) s.add(new Option("Toute la maison", -1));
+  const g = p.current >= 0 ? p.current : p.levels.findIndex(L => L.elevation === 0);
+  s.value = Math.max(0, g);
+  const h = Math.max(...p.levels.map(L => L.height));
+  $("cut").max = h; $("cut").value = h;
+  // un plan qui a un toit s'ouvre avec : case cochée, toute la maison
+  $("roof").checked = p.hasRoof;
+  if (p.hasRoof) {
+    levelBefore = s.value;
+    if (p.levels.length > 1) s.value = -1;
+  }
+  $("walk").checked = false;
+  setMode();
+}
+function error(m) { $("err").textContent = m; $("err").style.display = m ? "block" : "none"; }
+async function openFiles(files) {
+  error("");
+  let planSrc = null, name = "";
+  try {
+    for (const f of files) {
+      name = f.name;
+      const src = await f.text();
+      if (/\.homeditobj$/i.test(f.name)) addLibrary(f.name.replace(/\.homeditobj$/i, ""), src);
+      else planSrc = src;
+    }
+    if (planSrc) setPlan(readPlan(planSrc)); else build();
+  } catch (e) { error(name + " : " + e.message); }
+}
+$("file").addEventListener("change", e => openFiles([...e.target.files]));
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); openFiles([...e.dataTransfer.files]); });
+$("level").addEventListener("change", () => { if ($("walk").checked) setMode(); else { fit(false); build(); } });
+for (const id of ["cut", "furn", "open"]) $(id).addEventListener("input", build);
+$("names").addEventListener("input", draw);
+let levelBefore = null;
+$("roof").addEventListener("change", () => {
+  if ($("roof").checked) {
+    levelBefore = $("level").value;
+    if (plan.levels.length > 1) $("level").value = -1;
+    $("cut").value = $("cut").max;
+  } else if (levelBefore !== null) $("level").value = levelBefore;      // sans toit : le niveau d'avant
+  if ($("walk").checked) build(); else { fit(false); build(); }
+});
+$("walk").addEventListener("change", setMode);
+$("reset").addEventListener("click", () => { $("walk").checked = false; setMode(); });
+$("top").addEventListener("click", () => { $("walk").checked = false; setMode(); fit(true); draw(); });
+
+if (!gl) error("WebGL n'est pas disponible dans ce navigateur.");
+else {
+  initGL();
+  for (const [f, src] of Object.entries(LIBSRC)) { try { addLibrary(f, src); } catch (e) { error(f + " : " + e.message); } }
+  if (DEMO) setPlan(readPlan(DEMO));
+}
+</script>
+</body>
+</html>

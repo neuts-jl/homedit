@@ -89,7 +89,11 @@ return function(S)
     end
     S.placeDef, S.placeAngle, S.sel, S.drag = def, 0, nil, nil
     V.tool = "object"
-    V.furniture = true                               -- (objets masqués : on les remontre pour voir où poser)
+    if def.key == "divers/velux" then                -- (masqués : on les remontre pour voir où poser)
+      V.roofwins = true
+    else
+      V.furniture = true
+    end
   end
   -- ------------------------------------------------------------
   -- Souris
@@ -122,6 +126,9 @@ return function(S)
     if locked() and CONSTRUCTION[V.tool] then
       V.tool = "select"
     end
+    if S.bgPress(V, x, y) then                             -- l'image de fond : échelle, place
+      return
+    end
     local tool = V.tool or "select"
     if tool == "select" then
       local h = handleAt(x, y)
@@ -147,12 +154,18 @@ return function(S)
     elseif tool == "wall" or tool == "partition" then
       local x1, y1 = snap(x, y)
       S.drag = { kind = "wall", x1 = x1, y1 = y1, x2 = x1, y2 = y1, th = thickOf(tool), part = tool == "partition" or nil }
+    elseif tool == "measure" then
+      S.measurePress(x, y)
     elseif tool == "room" then
       nameRoom(x, y)
-    elseif tool == "object" then                          -- un objet de la bibliothèque
+    elseif tool == "object" or tool == "velux" or tool == "faitiere" then   -- un objet de la bibliothèque
       if not S.placeDef then
         V.tool = "select"
         return
+      end
+      local top = #S.home.levels
+      if tool == "faitiere" and S.home.current ~= top then   -- (les sommets : sur le dernier étage seulement)
+        return ui.toast(tr("roof.apexTop", S.home.levels[top].name), { kind = "warn" })
       end
       local before = snapshot()
       local f = newFurniture(S.placeDef, x, y, S.placeAngle)
@@ -183,6 +196,10 @@ return function(S)
     local d = S.drag
     if d.kind == "view" then
       view.ox, view.oy = d.ox - (px - d.mx) / view.z, d.oy - (py - d.my) / view.z
+    elseif d.kind == "measure" then
+      S.measureMove(x, y)
+    elseif d.kind == "bgscale" or d.kind == "bgmove" then
+      S.bgDrag(d, x, y)
     elseif d.kind == "wall" then
       local x2, y2, hit = snap(x, y)
       if not hit then
@@ -235,7 +252,11 @@ return function(S)
   local function endDrag()
     local d = S.drag
     S.drag = nil
-    if d.kind == "wall" then
+    if d.kind == "measure" then
+      S.measureEnd()
+    elseif d.kind == "bgscale" then
+      S.bgEndScale()
+    elseif d.kind == "wall" then
       if math.sqrt((d.x2 - d.x1) ^ 2 + (d.y2 - d.y1) ^ 2) >= 5 then
         pushUndo()
         S.home.walls[#S.home.walls + 1] = { x1 = d.x1, y1 = d.y1, x2 = d.x2, y2 = d.y2, thickness = d.th or thickOf("wall"),

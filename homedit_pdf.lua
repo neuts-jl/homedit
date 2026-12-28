@@ -126,10 +126,19 @@ return function(S)
       end
     end
     x = c2 + 10
-    d.text(tr("pdf.habitable", H.m2(H.habitableArea(home, zz))), x, cy1 + 14, INK, "Helvetica, Bold 10")
-    d.text(tr("pdf.total", H.m2(zz.total or 0), count), x, cy1 + 30, INK, "Helvetica, 9")
-    d.text(tr("pdf.heights", lenText(home.wallHeight), lenText(home.levels[home.current].elevation)),
-           x, cy1 + 45, DIM, "Helvetica, 8")
+    local wcol = W - M - x - 10
+    -- en haut : toute la maison (tous les niveaux) et son nombre de pièces
+    H.syncLevel(home)
+    local hab, tot, rooms = 0, 0, 0
+    for _, L in ipairs(home.levels) do
+      local s = S.levelStats(L)
+      hab, tot, rooms = hab + s.hab, tot + s.total, rooms + s.count
+    end
+    d.text(fitPdf(d, tr("pdf.house", H.m2(hab), H.m2(tot)), "Helvetica, Bold 10", wcol), x, cy1 + 14, INK, "Helvetica, Bold 10")
+    d.text(fitPdf(d, tr("pdf.houseRooms", #home.levels, rooms), "Helvetica, 9", wcol), x, cy1 + 30, INK, "Helvetica, 9")
+    -- en dessous : le niveau imprimé (habitable, au sol)
+    d.text(fitPdf(d, tr("pdf.level", home.levels[home.current].name, H.m2(H.habitableArea(home, zz)), H.m2(zz.total or 0), count),
+                  "Helvetica, 8", wcol), x, cy1 + 45, DIM, "Helvetica, 8")
     return d, scaleLabel
   end
 
@@ -196,5 +205,5 @@ return function(S)
     ui.toast(tr("pdf.printing", scale))
   end
 
-  S.planPdf, S.exportPdf, S.printPlan = planPdf, exportPdf, printPlan
+  S.planPdf, S.exportPdf, S.printPlan, S.shellOpen = planPdf, exportPdf, printPlan, shellOpen
 end

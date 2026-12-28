@@ -120,7 +120,24 @@ return {
       { "rect", 10, 10, 100, 130, fill = "#F5F7F9" },
       { "line", 0, 0, 110, 140 }, { "line", 110, 0, 0, 140 },
     } },
-    { id = "adoucisseur", name = "Adoucisseur d'eau", width = 30, depth = 50, color = "#BFD7EA", shapes = {
+    -- posé sur le plan : la vue 3D le dessine sur le pan du toit, à cet endroit
+    { id = "velux", name = "Fenêtre de toit (velux)", width = 78, depth = 98, color = "#9FC5E8", shapes = {
+      { "rect", 0, 0, 78, 98, fill = "#6B7783" },
+      { "rect", 7, 7, 71, 91, fill = true },
+      { "line", 7, 30, 71, 30 }, { "line", 20, 75, 50, 45 },
+    } },
+    -- un repère : la faîtière du toit multipente passe par lui et finit là
+    -- (un viseur bleu : un anneau, quatre branches et un point au centre)
+    { id = "faitiere", name = "Sommet", width = 50, depth = 50, color = "#1E6FD9", shapes = {
+      { "circle", 25, 25, 18, fill = true, stroke = false },
+      { "circle", 25, 25, 13, fill = "#FFFFFF", stroke = false },
+      { "rect", 22, 0, 28, 15, r = 3, fill = true, stroke = false },
+      { "rect", 22, 35, 28, 50, r = 3, fill = true, stroke = false },
+      { "rect", 0, 22, 15, 28, r = 3, fill = true, stroke = false },
+      { "rect", 35, 22, 50, 28, r = 3, fill = true, stroke = false },
+      { "circle", 25, 25, 5, fill = true, stroke = false },
+    } },
+    { id = "adoucisseur",name = "Adoucisseur d'eau", width = 30, depth = 50, color = "#BFD7EA", shapes = {
       { "rect", 0, 0, 30, 50, r = 4, fill = true },
       { "circle", 15, 15, 9, fill = "#5B9BD5" },
     } },

@@ -17,7 +17,7 @@ return function(S)
   end
 
   local TOOLS = { "select", "wall", "door", "window", "entrance", "garage", "frenchdoor", "passage", "room",
-                  "partition" }                     -- (touches 1..9, puis 0 : cloison)
+                  "partition", "velux", "faitiere" }            -- (touches 1..9, puis 0 : cloison)
   -- (les textes de la barre d'état : tr("tool." .. outil), langs/*.lua)
 
   -- Couleurs du dessin (un papier clair, quel que soit le thème)
@@ -68,6 +68,7 @@ return function(S)
     local function cm(v, d) return R((tonumber(v) or d / U.k) * U.k) end
     U.wall, U.partition = cm(u.wall, 20), cm(u.partition, 7)
     U.height, U.basement, U.cellar = cm(u.height, 250), cm(u.basement, 250), cm(u.cellar, 220)
+    U.minHeight = cm(u.minHeight, 180)     -- sous le toit : la surface habitable commence à cette hauteur
     -- les ouvertures nouvelles (les valeurs de homedit_file si la langue n'en dit rien)
     U.H0 = U.H0 or {}
     for _, t in ipairs(H.TYPES) do

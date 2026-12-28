@@ -50,7 +50,7 @@ return function(S)
     if S.sel and S.sel.kind == "room" and V.areas == false then   -- pièces masquées
       S.sel = nil
     end
-    if S.sel and S.sel.kind == "furniture" and V.furniture == false then   -- objets masqués
+    if S.sel and S.sel.kind == "furniture" and not S.shown(S.home.furniture[S.sel.i] or {}, V) then   -- objet masqué
       S.sel = nil
     end
     -- joindre deux murs : annulé si le 1er mur n'est plus le mur choisi
@@ -58,9 +58,18 @@ return function(S)
     if S.joinFrom and not (S.sel and S.sel.kind == "wall" and S.sel.i == S.joinFrom.i) then
       S.joinFrom = nil
     end
-    if V.tool ~= "object" then
+    if V.tool == "velux" or V.tool == "faitiere" then  -- (ces outils posent un élément de toiture)
+      local def = S.O.def("divers/" .. V.tool)
+      if V.tool == "velux" then
+        V.roofwins = true
+      end
+      if S.placeDef ~= def then
+        S.placeDef, S.placeAngle = def, 0
+      end
+    elseif V.tool ~= "object" then
       S.placeDef = nil
     end
+    S.bgFrame(V)
     V.lock = lk
     for _, t in ipairs(TOOLS) do
       if CONSTRUCTION[t] then
@@ -71,9 +80,28 @@ return function(S)
       V.tool, S.drag = "select", nil
     end
     V.propPage = S.sel and ({ wall = 2, opening = 3, room = 4, furniture = 5 })[S.sel.kind] or 1
+    -- un nouvel élément choisi : retour à l'onglet Propriétés
+    local selKey = S.sel and (S.sel.kind .. ":" .. tostring(S.sel.i)) or nil
+    if selKey ~= S.propSelKey then
+      S.propSelKey = selKey
+      if selKey then
+        V.propTab = 1
+      end
+    end
     -- (les champs sont dans l'unité de la langue : fld / unfld)
     V.p_name, V.p_height = S.home.name, fld(S.home.wallHeight)
     V.p_owner, V.p_addr, V.p_cad = S.home.owner or "", S.home.address or "", S.home.cadastre or ""
+    V.p_north = S.home.north or 0
+    local roof = S.home.roof or H.ROOF
+    V.p_rheight = fld(roof.height)
+    V.p_rthick = fld(roof.thickness)
+    V.p_rover = fld(roof.overhang or H.ROOF.overhang)
+    V.p_tiles = roof.tiles
+    for k, s in ipairs(H.ROOFS) do
+      if s == roof.shape then
+        V.p_roof = k
+      end
+    end
     V.wallThick, V.partThick = fld(thickOf("wall")), fld(thickOf("partition"))
     ui.control("wallThick").disabled, ui.control("partThick").disabled = lk, lk
     local CL = S.home.levels[S.home.current]
@@ -126,8 +154,13 @@ return function(S)
         V.roomArea = tr("room.label")
         V.roomInfo = tr("room.labelIn", S.home.rooms[first].name)
       else
-        V.roomArea = H.m2(z.area[id])
-        V.roomInfo = tr("room.computed")
+        -- la surface habitable (sans la partie trop basse sous le toit) et au sol
+        local area = z.area[id]
+        local low = math.min(z.low and z.low[id] or 0, area)
+        V.roomArea = o.habitable == false and tr("room.nonHab") or tr("room.hab", H.m2(area - low))
+        V.roomInfo = tr("room.floor", H.m2(area))
+                     .. (low > 100 and ("\n" .. tr("room.low", lenText(S.U.minHeight), H.m2(low))) or "")
+                     .. "\n" .. tr("room.computed")
       end
     end
     -- résumé du plan
@@ -144,7 +177,10 @@ return function(S)
     for i, r in ipairs(S.home.rooms) do
       if areas[i] then
         count = count + 1
+        local id = H.zoneAt(z, r.x, r.y)
+        local low = r.habitable ~= false and z.low and z.low[id] or 0
         rooms[#rooms + 1] = "  " .. r.name .. " : " .. H.m2(areas[i]) .. (r.habitable == false and tr("info.nonHab") or "")
+                            .. (low > 100 and "  (≥ " .. S.lenText(S.U.minHeight) .. " : " .. H.m2(areas[i] - low) .. ")" or "")
       end
     end
     for id = 1, z.count do
@@ -156,7 +192,8 @@ return function(S)
     V.planInfo = CL.name .. " : " .. table.concat(t, ", ") .. "\n\n" .. tr("info.rooms", count, H.m2(z.total or 0)) ..
                  "\n" .. tr("info.habitable", H.m2(H.habitableArea(S.home, z))) ..
                  "\n" .. table.concat(rooms, "\n")
-    if #S.home.levels > 1 then                               -- toute la maison
+    V.houseInfo = ""
+    do                                                       -- toute la maison (onglet Général)
       H.syncLevel(S.home)
       local lines, hab, tot = {}, 0, 0
       for i = #S.home.levels, 1, -1 do
@@ -165,8 +202,7 @@ return function(S)
         hab, tot = hab + s.hab, tot + s.total
         lines[#lines + 1] = "  " .. L.name .. " : " .. H.m2(s.hab) .. (s.total ~= s.hab and ("  (" .. H.m2(s.total) .. ")") or "")
       end
-      V.planInfo = V.planInfo .. "\n\n" .. tr("info.house", #S.home.levels, H.m2(hab), H.m2(tot)) ..
-                   "\n" .. table.concat(lines, "\n")
+      V.houseInfo = tr("info.house", #S.home.levels, H.m2(hab), H.m2(tot)) .. "\n" .. table.concat(lines, "\n")
     end
     V.fileName = (S.path and S.path:match("[^/\\]+$") or tr("status.unsaved")) .. (S.modified and "  ●" or "")
     V.zoomText = R(view.z * 100) .. " %"
@@ -187,6 +223,34 @@ return function(S)
     S.home.owner = o ~= "" and o or nil
     S.home.address = a ~= "" and a or nil
     S.home.cadastre = k ~= "" and k or nil
+  end
+
+  -- Le toit de la vue 3D : sa forme, sa hauteur, ses tuiles, dans le plan.
+  function EV.roofChanged(V)
+    local old = S.home.roof or H.ROOF
+    local r = H.roof(H.ROOFS[tonumber(V.p_roof) or 1], tonumber(V.p_rheight) and unfld(V.p_rheight, old.height),
+                     H.hexColor(V.p_tiles) and V.p_tiles or old.tiles,
+                     tonumber(V.p_rthick) and unfld(V.p_rthick, old.thickness),
+                     tonumber(V.p_rover) and unfld(V.p_rover, old.overhang or H.ROOF.overhang))
+    if r.shape == old.shape and r.height == old.height and r.tiles == old.tiles and r.thickness == old.thickness
+       and r.overhang == (old.overhang or H.ROOF.overhang) then
+      return
+    end
+    change("roof")
+    S.home.roof = r
+  end
+
+  -- Le nord du plan (la boussole, en 2D et en 3D).
+  function EV.northChanged(V)
+    if not tonumber(V.p_north) then
+      return
+    end
+    local n = H.north(V.p_north)
+    if n == S.home.north then
+      return
+    end
+    change("north")
+    S.home.north = n
   end
 
   function EV.heightChanged(V)

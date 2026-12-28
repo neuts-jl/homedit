@@ -44,7 +44,6 @@ return {
         { name = "Living / Dining / Kitchen", x = 560, y = 860 },  -- 48,70 m²
       },
       furniture = {
-        { obj = "divers/escalier", name = "Stairs 15 risers", x = 607, y = 294, angle = 180, width = 88, depth = 352 },
         { obj = "sdb/lave_linge", name = "Washer", x = 150, y = 145, angle = 0, width = 60, depth = 60 },
         { obj = "sdb/seche_linge", name = "Dryer", x = 211, y = 145, angle = 0, width = 60, depth = 60 },
         { obj = "divers/ballon", name = "Heat-pump water heater", x = 271, y = 145, angle = 0, width = 60, depth = 60 },
@@ -66,6 +65,7 @@ return {
         { obj = "sejour/biblio", name = "Bookcase", x = 390, y = 341, angle = 0, width = 100, depth = 35 },
         { obj = "divers/poele", name = "Wood stove", x = 165, y = 354, angle = 0, width = 60, depth = 60 },
         { obj = "sejour/plante", name = "Olive tree (pot)", x = 855, y = 905, angle = 0, width = 50, depth = 50 },
+        { obj = "escaliers/droit_bas_tournant_d", name = "Escalier droit, 5 marches tournantes en bas (entrée à droite)", x = 603, y = 290, angle = 180, width = 90, depth = 340 },
       },
     },
     {

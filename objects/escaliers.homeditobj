@@ -20,6 +20,27 @@ return {
       { "line", 0, 250, 80, 250 },
       { "line", 40, 270, 40, 18, w = 2 }, { "poly", 32, 30, 40, 12, 48, 30, fill = "#C0392B" },
     } },
+    -- droit, les 5 marches du bas balancées sur un quart de tour : on y entre par le côté
+    { id = "droit_bas_tournant_d", name = "Escalier droit, 5 marches tournantes en bas (entrée à droite)", width = 90, depth = 340, color = "#D9B58A", shapes = {
+      { "rect", 0, 0, 90, 340, fill = true },
+      { "line", 0, 25, 90, 25 }, { "line", 0, 50, 90, 50 }, { "line", 0, 75, 90, 75 },
+      { "line", 0, 100, 90, 100 }, { "line", 0, 125, 90, 125 }, { "line", 0, 150, 90, 150 },
+      { "line", 0, 175, 90, 175 }, { "line", 0, 200, 90, 200 }, { "line", 0, 225, 90, 225 },
+      { "line", 0, 250, 90, 250 },
+      { "line", 90, 250, 54, 340 }, { "line", 90, 250, 18, 340 }, { "line", 90, 250, 0, 322 }, { "line", 90, 250, 0, 286 },
+      { "poly", 84, 305, 45, 305, 45, 18, open = true, w = 2 },
+      { "poly", 37, 30, 45, 12, 53, 30, fill = "#C0392B" },
+    } },
+    { id = "droit_bas_tournant_g", name = "Escalier droit, 5 marches tournantes en bas (entrée à gauche)", width = 90, depth = 340, color = "#D9B58A", shapes = {
+      { "rect", 0, 0, 90, 340, fill = true },
+      { "line", 0, 25, 90, 25 }, { "line", 0, 50, 90, 50 }, { "line", 0, 75, 90, 75 },
+      { "line", 0, 100, 90, 100 }, { "line", 0, 125, 90, 125 }, { "line", 0, 150, 90, 150 },
+      { "line", 0, 175, 90, 175 }, { "line", 0, 200, 90, 200 }, { "line", 0, 225, 90, 225 },
+      { "line", 0, 250, 90, 250 },
+      { "line", 0, 250, 36, 340 }, { "line", 0, 250, 72, 340 }, { "line", 0, 250, 90, 322 }, { "line", 0, 250, 90, 286 },
+      { "poly", 6, 305, 45, 305, 45, 18, open = true, w = 2 },
+      { "poly", 37, 30, 45, 12, 53, 30, fill = "#C0392B" },
+    } },
     { id = "quart_gauche", name = "Escalier quart tournant (à gauche)", width = 190, depth = 190, color = "#D9B58A", shapes = {
       { "poly", 100, 0, 190, 0, 190, 190, 0, 190, 0, 100, 100, 100, fill = true },
       { "line", 100, 25, 190, 25 }, { "line", 100, 50, 190, 50 }, { "line", 100, 75, 190, 75 },

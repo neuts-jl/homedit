@@ -95,6 +95,103 @@ return function(S)
     end
   end
 
+  local LOW = { 205, 105, 15 }                       -- la hauteur minimale sous le toit
+  local FLOOR = { 200, 30, 30 }                      -- la surface au sol d'une pièce en partie trop basse
+  local HAB = { 30, 100, 200 }                       -- sa surface habitable
+  local NAME = { 20, 40, 110 }                       -- le nom d'une pièce : bleu foncé
+
+  -- Une pièce en partie trop basse : sa surface habitable (« 6,83 m² ») et
+  -- sa surface totale, en partie sous la hauteur minimale (« H < 1,80 m 24,08 m² ») ; sinon nil.
+  local function highText(z, id)
+    local low = z.low and z.low[id]
+    if low and low > 100 then
+      return H.m2(math.max(0, z.area[id] - low)), H.m2(z.area[id])   -- (« H < 1,80 m » : dans le panneau Propriétés)
+    end
+  end
+
+  -- La limite de la hauteur minimale, en pointillés (option « Surfaces »).
+  local function drawMinHeight()
+    local L = S.home.levels[S.home.current]
+    local segs = S.VV.surfaces ~= false and L and S.minHeightLine(L, zones())
+    if not segs then
+      return
+    end
+    local labelAt
+    for _, s in ipairs(segs) do
+      local mx, my = (s[1] + s[3]) / 2, (s[2] + s[4]) / 2
+      if math.floor((mx + 2 * my) / 20) % 2 == 0 then
+        band(s[1], s[2], s[3], s[4], 2, LOW)
+      end
+      if not labelAt or my < labelAt[2] or (my == labelAt[2] and mx < labelAt[1]) then
+        labelAt = { mx, my }
+      end
+    end
+    if labelAt then
+      S.G.text(S.lenText(S.U.minHeight), sx(labelAt[1]), sy(labelAt[2]) - 8, LOW, ui.F.s, "c")
+    end
+  end
+  S.drawMinHeight = drawMinHeight
+
+  -- Le contour des murs du niveau du dessous, en pointillés, là où un mur de ce
+  -- niveau les cache (option « Niveau voisin en fond ») : pour les aligner.
+  local UNDER = { 255, 205, 0 }
+  local function drawUnderWalls()
+    local g = S.ghostLevel()
+    if not g or g ~= S.home.levels[S.home.current - 1] then
+      return
+    end
+    -- le segment a-b, limité au mur w (repère du mur : le long, en travers)
+    local function dashIn(w, len, ux, uy, ax, ay, bx, by)
+      local half = w.thickness / 2
+      local pa, qa = (ax - w.x1) * ux + (ay - w.y1) * uy, (ay - w.y1) * ux - (ax - w.x1) * uy
+      local pb, qb = (bx - w.x1) * ux + (by - w.y1) * uy, (by - w.y1) * ux - (bx - w.x1) * uy
+      local t0, t1 = 0, 1
+      for _, c in ipairs({ { pa, pb, 0, len }, { qa, qb, -half, half } }) do
+        local v, dv = c[1], c[2] - c[1]
+        if math.abs(dv) < 1e-6 then
+          if v < c[3] or v > c[4] then
+            return
+          end
+        else
+          local a, b = (c[3] - v) / dv, (c[4] - v) / dv
+          t0, t1 = math.max(t0, math.min(a, b)), math.min(t1, math.max(a, b))
+        end
+      end
+      local X, Y = sx(ax), sy(ay)
+      local DX, DY = sx(bx) - X, sy(by) - Y
+      local L = math.sqrt(DX * DX + DY * DY)
+      if t1 <= t0 or L < 1 then
+        return
+      end
+      local s, stop = t0 * L, t1 * L
+      while s < stop do
+        local e = math.min(s + 6, stop)
+        S.G.line(X + DX * s / L, Y + DY * s / L, X + DX * e / L, Y + DY * e / L, UNDER, 2)
+        s = s + 10
+      end
+    end
+    for _, w in ipairs(S.home.walls) do
+      local dx, dy = w.x2 - w.x1, w.y2 - w.y1
+      local len = math.sqrt(dx * dx + dy * dy)
+      if len > 0 then
+        for _, o in ipairs(g.walls) do
+          local r = (w.thickness + o.thickness) / 2
+          local ox, oy = o.x2 - o.x1, o.y2 - o.y1
+          local ol = math.sqrt(ox * ox + oy * oy)
+          if ol > 0 and math.min(o.x1, o.x2) <= math.max(w.x1, w.x2) + r and math.max(o.x1, o.x2) >= math.min(w.x1, w.x2) - r
+             and math.min(o.y1, o.y2) <= math.max(w.y1, w.y2) + r and math.max(o.y1, o.y2) >= math.min(w.y1, w.y2) - r then
+            local nx, ny = -oy / ol * o.thickness / 2, ox / ol * o.thickness / 2
+            local p = { o.x1 + nx, o.y1 + ny, o.x2 + nx, o.y2 + ny, o.x2 - nx, o.y2 - ny, o.x1 - nx, o.y1 - ny }
+            for k = 1, 7, 2 do
+              dashIn(w, len, dx / len, dy / len, p[k], p[k + 1], p[(k + 1) % 8 + 1], p[(k + 2) % 8 + 1])
+            end
+          end
+        end
+      end
+    end
+  end
+  S.drawUnderWalls = drawUnderWalls
+
   -- Les noms des pièces (option « Pièces ») et leurs surfaces (option « Surfaces »).
   local function drawRoomLabels()
     local z = zones()
@@ -110,11 +207,15 @@ return function(S)
       if id and not named[id] then
         named[id] = i
         local both = showN and showS
+        local hab, floor = highText(z, id)
         if showN then
-          S.G.text(name, X, both and Y - 8 or Y, TEXT, ui.F.b, "c")
+          S.G.text(name, X, both and Y - 8 or Y, NAME, ui.F.b, "c")
         end
         if showS then
-          S.G.text(H.m2(z.area[id]), X, both and Y + 8 or Y, DIM, ui.F.s, "c")
+          S.G.text(hab or H.m2(z.area[id]), X, both and Y + 8 or Y, hab and HAB or DIM, ui.F.s, "c")
+          if floor then
+            S.G.text(floor, X, both and Y + 22 or Y + 14, FLOOR, ui.F.s, "c")
+          end
         end
       elseif showN then                             -- une étiquette : un texte libre
         S.G.text(name, X, Y, DIM, ui.F.i, "c")
@@ -125,7 +226,11 @@ return function(S)
     end
     for id = 1, z.count do                          -- les pièces sans nom : leur surface seule
       if not named[id] and z.area[id] >= H.MIN_AREA then
-        S.G.text((showN and "? " or "") .. H.m2(z.area[id]), sx(z.center[id][1]), sy(z.center[id][2]), DIM, ui.F.i, "c")
+        local hab, floor = highText(z, id)
+        S.G.text((showN and "? " or "") .. (hab or H.m2(z.area[id])), sx(z.center[id][1]), sy(z.center[id][2]), hab and HAB or DIM, ui.F.i, "c")
+        if floor then
+          S.G.text(floor, sx(z.center[id][1]), sy(z.center[id][2]) + 14, FLOOR, ui.F.s, "c")
+        end
       end
     end
   end
@@ -310,9 +415,15 @@ return function(S)
       end
       for _, w in ipairs(S.home.walls) do band(w.x1, w.y1, w.x2, w.y2, w.thickness / 2, wallColor(w)) end
       for _, o in ipairs(S.home.openings) do drawOpening(o, false) end
-      if S.VV.furniture ~= false then
-        for _, f in ipairs(S.home.furniture) do drawFurniture(f, false) end
+      for pass = 1, 2 do                                 -- (les velux en dernier, devant les meubles)
+        for _, f in ipairs(S.home.furniture) do
+          if S.shown(f, S.VV) and f.obj ~= "divers/faitiere"     -- (le sommet : pas sur le plan imprimé)
+             and (f.obj == "divers/velux") == (pass == 2) then
+            drawFurniture(f, false)
+          end
+        end
       end
+      drawMinHeight()
       if S.VV.areas ~= false or S.VV.surfaces ~= false then
         drawRoomLabels()
       end

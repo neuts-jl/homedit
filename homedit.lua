@@ -11,6 +11,12 @@
 --#include "homedit_edit.lua"
 --#include "homedit_levels.lua"
 --#include "homedit_props.lua"
+--#include "homedit_3d.lua"
+--#include "homedit_roof.lua"
+--#include "homedit_measure.lua"
+--#include "homedit_bg.lua"
+--#include "homedit_bgrot.lua"
+--#include "homedit3d.html"
 --#include "homedit.form"
 --#include "homedit.lua"
 -- ============================================================
@@ -26,7 +32,7 @@
 --   Souris : molette = zoom, glisser le fond = déplacer la vue,
 --            clic droit = menu de l'élément.
 --   Touches : Suppr, Ctrl+X / C / V / D (couper, copier, coller, dupliquer), flèches (1 cm), Ctrl+Z / Ctrl+Y, Ctrl+S, Ctrl+O,
---             Ctrl+N, Échap, F (tout voir), 1..8 (outils).
+--             Ctrl+N, Échap, F (tout voir), 1..9, 0 (outils), M (mesure).
 -- ============================================================
 local ui, form = ...
 if type(ui) ~= "table" then                     -- lancé comme programme : ouvre son formulaire
@@ -63,9 +69,8 @@ S.G = ui                     -- où le plan se dessine : l'écran (ui), ou un PD
 
 local F = {}
 
--- Après un déplacement, un zoom ou la pose d'un objet, les cotes et les
--- surfaces restent masquées ce temps-là (secondes), puis reviennent.
-local HIDE_DIMS_DELAY = 5
+-- (les cotes et les surfaces : masquées seulement pendant le déplacement d'un objet)
+local HIDE_DIMS_DELAY = 0
 
 -- ------------------------------------------------------------
 -- État
@@ -99,7 +104,7 @@ S.dimZ, S.dimRuns, S.dimOut = nil, nil, nil   -- les cotes calculées (pour ces 
 -- le séparateur décimal, l'aimant, la grille, le papier, la date, les
 -- échelles du PDF et les mesures d'un nouveau plan. Le plan reste en cm.
 -- ------------------------------------------------------------
-local VERSION = "1.0"                              -- version de homedit (affichée dans « À propos »)
+local VERSION = "1.1.0"                            -- version de homedit (affichée dans « À propos »)
 local I18n = require("lib.skinform.i18n")
 S.lang = nil                                         -- les langues (faites à l'ouverture)
 
@@ -135,6 +140,11 @@ require("homedit_obj")(S)
 require("homedit_dims")(S)
 require("homedit_draw")(S)
 require("homedit_pdf")(S)
+require("homedit_3d")(S)
+require("homedit_roof")(S)
+require("homedit_measure")(S)
+require("homedit_bgrot")(S)
+require("homedit_bg")(S)
 require("homedit_edit")(S)
 require("homedit_levels")(S)
 require("homedit_props")(S)
@@ -150,7 +160,7 @@ local sizeText = S.sizeText
 local thickOf = S.thickOf
 local tr = S.tr
 local wallColor = S.wallColor
-local bounds = S.bounds
+local viewBounds = S.viewBounds
 local fitView = S.fitView
 local ghostLevel = S.ghostLevel
 local hitTest = S.hitTest
@@ -209,10 +219,20 @@ function F.onFrame(V, w) return EV.onFrame(V, w) end            -- homedit_props
 -- Le plan (panneau Plan) et ses niveaux
 function F.nameChanged(V) EV.nameChanged(V) end
 function F.infoChanged(V, c) EV.infoChanged(V, c) end
+function F.roofChanged(V) EV.roofChanged(V) end
+function F.northChanged(V) EV.northChanged(V) end
 function F.heightChanged(V) EV.heightChanged(V) end
 function F.levelNameChanged(V) EV.levelNameChanged(V) end
 function F.levelElevChanged(V) EV.levelElevChanged(V) end
 function F.levelDelete(V) EV.levelDelete(V) end
+function F.bgChoose(V) EV.bgChoose(V) end                      -- l'image de fond (homedit_bg)
+function F.bgRemove(V) EV.bgRemove(V) end
+function F.bgScale(V) EV.bgScale(V) end
+function F.bgMove(V) EV.bgMove(V) end
+function F.bgTurn(V) EV.bgTurn(V) end
+function F.bgLevel(V) EV.bgLevel(V) end
+function F.bgAngle(V) EV.bgAngle(V) end
+function F.bgChanged(V) EV.bgChanged(V) end
 
 -- Les outils
 function F.toolChanged(V) EV.toolChanged(V) end
@@ -250,7 +270,7 @@ local function scrollBar(id, vertical, x1, y1, x2, y2)
   local key = vertical and "v" or "h"
   local r = sbRange[key]
   if not (r and ui.held(id .. "_th")) then
-    local a, b, c, d = bounds()
+    local a, b, c, d = viewBounds()
     local lo, hi = vertical and b or a, vertical and d or c
     local mg = 300 + pg / 2
     r = { math.min(lo - mg, o), math.max(hi + mg, o + pg) }
@@ -270,8 +290,49 @@ end
 -- ------------------------------------------------------------
 -- La zone du plan (contrôle "custom" plan, onDraw = drawPlan)
 -- ------------------------------------------------------------
+-- Un objet posé est-il affiché ? Les fenêtres de toit ont leur case, les
+-- autres objets la case « Objets ».
+function S.shown(f, V)
+  if f.obj == "divers/faitiere" then     -- (la toiture : toujours visible, pas un objet)
+    return true
+  end
+  if f.obj == "divers/velux" then
+    return V.roofwins ~= false
+  end
+  return V.furniture ~= false
+end
+
+-- La boussole : l'aiguille rouge montre le nord du plan.
+local function drawCompass(x, y)
+  local a = math.rad(S.home.north or 0)
+  local ux, uy = math.sin(a), -math.cos(a)               -- vers le nord, à l'écran
+  local function pt(u, v) return x + ux * u - uy * v, y + uy * u + ux * v end
+  local function tri(u, c)
+    local x1, y1 = pt(u, 0)
+    local x2, y2 = pt(0, 5)
+    local x3, y3 = pt(0, -5)
+    ui.poly({ x1, y1, x2, y2, x3, y3 }, c)
+  end
+  ui.ellipse(x, y, 26, 26, PAPER)
+  ui.ellipse(x, y, 26, 26, ui.P.border, 1)
+  tri(15, { 192, 57, 43 })
+  tri(-15, { 140, 148, 160 })
+  local nx, ny = pt(20, 0)
+  ui.text("N", nx, ny, ui.P.text, ui.F.s, "c")
+end
+
 function F.drawPlan(V, c, x1, y1, x2, y2, pid)
   S.VV = V
+  -- les textes à ascenseur montrent leur début (un memo se place à la fin)
+  S.textTop = S.textTop or {}
+  for _, name in ipairs({ "planInfo", "houseInfo", "help" }) do
+    local id = pid:sub(1, #pid - #c.id) .. name            -- (l'id du champ à l'écran : celui du plan, à son nom près)
+    local t = ui.getText(id)
+    if t ~= S.textTop[id] then
+      S.textTop[id] = t
+      ui.select(id, 0, 0)
+    end
+  end
   local ox2, oy2 = x2, y2                                -- (la place des barres de défilement)
   local ly1 = y1                                         -- (la barre des niveaux, en haut)
   x2, y2 = x2 - SB, y2 - SB
@@ -297,26 +358,24 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
   end
   -- (et l'objet à poser qui suit la souris : tant qu'elle bouge)
   local zooming = now - view.wheelAt < 0.25
-                  or (V.tool == "object" and S.placeDef ~= nil and now - (view.movedAt or -10) < 0.2)
+                  or ((V.tool == "object" or V.tool == "velux" or V.tool == "faitiere") and S.placeDef ~= nil and now - (view.movedAt or -10) < 0.2)
   -- pendant un glisser, un zoom ou la pose d'un objet : sans les cotes
   view.fast = S.drag ~= nil or zooming
   if zooming then
     ui.animate()
   end
-  -- cotes et surfaces : masquées pendant le mouvement et HIDE_DIMS_DELAY
-  -- secondes après (ui.update redessine une fois quand le délai est passé)
-  if view.fast then
-    view.busyAt = now
-  end
-  view.hideDims = view.fast or now - (view.busyAt or -1e9) < HIDE_DIMS_DELAY
-  view.waitDims = view.hideDims
+  -- cotes et surfaces : masquées seulement pendant qu'on déplace un objet (ou
+  -- qu'un objet à poser suit la souris) ; un zoom ou un glisser du plan les garde
+  view.hideDims = (S.drag ~= nil and S.drag.kind == "move") or (zooming and now - view.wheelAt >= 0.25)
+  view.waitDims = false
 
   ui.clip(x1, y1, x2, y2)
   ui.rect(x1, y1, x2, y2, PAPER)
   if V.grid then
     drawGrid(x1, y1, x2, y2)
   end
-  if V.areas then
+  S.drawBackground()
+  if V.areas and not S.bgVisible() then                  -- (le fond des pièces cacherait l'image)
     drawZones(S.sel and S.sel.kind == "room" and H.zoneAt(zones(), selObj.x, selObj.y) or nil)
   end
   local g = ghostLevel()                                 -- le niveau voisin, en transparence
@@ -329,9 +388,15 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
          (S.sel and S.sel.kind == "wall" and S.sel.i == i) and ui.P.accent or wallColor(w))
   end
   for i, o in ipairs(S.home.openings) do drawOpening(o, S.sel and S.sel.kind == "opening" and S.sel.i == i) end
-  if V.furniture ~= false then                           -- les objets
-    for i, f in ipairs(S.home.furniture) do drawFurniture(f, S.sel and S.sel.kind == "furniture" and S.sel.i == i) end
+  S.drawUnderWalls()
+  for pass = 1, 2 do                                     -- les objets : les velux en dernier, devant les meubles
+    for i, f in ipairs(S.home.furniture) do
+      if S.shown(f, V) and (f.obj == "divers/velux") == (pass == 2) then
+        drawFurniture(f, S.sel and S.sel.kind == "furniture" and S.sel.i == i)
+      end
+    end
   end
+  S.drawMinHeight()
   if V.areas or V.surfaces then
     drawRoomLabels()
   end
@@ -350,13 +415,17 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
   elseif selObj and S.sel.kind == "furniture" then
     drawFurnitureSel(selObj)
   elseif selObj and S.sel.kind == "room" and V.areas then  -- (pièces masquées : pas de cadre)
-    ui.frame(sx(selObj.x) - 54, sy(selObj.y) - 18, sx(selObj.x) + 54, sy(selObj.y) + 18, 6, ui.P.accent)
+    -- (une pièce en partie trop basse : une ligne de plus, la surface au sol en rouge)
+    local z = zones()
+    local id = H.zoneAt(z, selObj.x, selObj.y)
+    local low = V.surfaces ~= false and not view.hideDims and id and z.low and (z.low[id] or 0) > 100
+    ui.frame(sx(selObj.x) - 54, sy(selObj.y) - 18, sx(selObj.x) + 54, sy(selObj.y) + (low and 32 or 18), 6, ui.P.accent)
   end
 
   local mx, my = ui.mouse()
   local inside = mx >= x1 and mx <= x2 and my >= y1 and my <= y2
   local wxm, wym = wx(mx), wy(my)
-  if V.tool == "object" and S.placeDef and inside and not S.drag then   -- l'objet à poser, sous la souris
+  if (V.tool == "object" or V.tool == "velux" or V.tool == "faitiere") and S.placeDef and inside and not S.drag then   -- l'objet à poser, sous la souris
     local f = newFurniture(S.placeDef, wxm, wym, S.placeAngle)
     f.x, f.y = snapXY(wxm, wym)
     if V.snap and not shiftDown() then
@@ -376,6 +445,9 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
     band(d.x1, d.y1, d.x2, d.y2, (d.th or thickOf("wall")) / 2, mix(ui.P.accent, PAPER, 0.3))
     ui.text(lenText(math.sqrt((d.x2 - d.x1) ^ 2 + (d.y2 - d.y1) ^ 2)), mx + 14, my - 14, ui.P.accent, ui.F.b)
   end
+  S.drawMeasure(V, wxm, wym, inside)
+  S.drawBgLine(V)
+  drawCompass(x2 - 36, y1 + 40)
   ui.noclip()
   ui.rect(x1, y1, x2, y2, ui.P.border, "STROKE")
 
@@ -433,7 +505,9 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
       dy = U.k
     end
     local o = objOf(S.sel)
-    if o and (dx ~= 0 or dy ~= 0) then
+    if V.tool == "bgmove" and (dx ~= 0 or dy ~= 0) then
+      S.bgNudge(dx, dy)
+    elseif o and (dx ~= 0 or dy ~= 0) then
       change("arrows:" .. S.home.current .. ":" .. S.sel.kind .. ":" .. S.sel.i)
       if S.sel.kind == "wall" then
         o.x1, o.y1, o.x2, o.y2 = o.x1 + dx, o.y1 + dy, o.x2 + dx, o.y2 + dy
@@ -445,7 +519,11 @@ function F.drawPlan(V, c, x1, y1, x2, y2, pid)
 
   -- la barre d'état
   V.status = tr("tool." .. (V.tool or "select"))
-  if V.tool == "object" and S.placeDef then
+  if V.tool == "measure" then
+    V.status = S.measureText() or V.status
+  elseif V.tool == "bgscale" or V.tool == "bgmove" or V.tool == "bglevel" then
+    V.status = tr("tool." .. V.tool)
+  elseif V.tool == "object" and S.placeDef then
     V.status = tr("status.place", S.placeDef.name, sizeText(S.placeDef.width, S.placeDef.depth), tr("tool.object"))
   elseif inside and not S.drag then
     local h = hitTest(wxm, wym)
@@ -677,6 +755,7 @@ local ACTIONS = {
   saveas = function() saveAs() end,
   pdf = exportPdf,
   print = printPlan,
+  view3d = function() S.view3d() end,
   undo = doUndo,
   redo = doRedo,
   cut = function() EV.cut() end,
@@ -703,7 +782,7 @@ end
 -- ------------------------------------------------------------
 -- Les réglages gardés (fichier appcfg du programme, section [homedit]) :
 -- les cases d'affichage, le dernier dossier et le dernier plan ouvert.
-local SETTINGS = { "grid", "snap", "lengths", "extdims", "opdims", "dimlines", "areas", "surfaces", "furniture", "ghost" }
+local SETTINGS = { "grid", "snap", "lengths", "extdims", "opdims", "dimlines", "areas", "surfaces", "furniture", "roofwins", "ghost" }
 local SPLITS = { "splitLeft", "splitRight" }          -- les séparateurs (déplacement en pixels)
 
 local function loadSettings(V)
@@ -889,6 +968,8 @@ function F.onOpen(V, args, w)
     if k == iup.K_ESC then
       if S.joinFrom then
         S.joinFrom = nil
+      elseif S.measure then                                         -- (la mesure affichée, puis l'outil)
+        S.measure, S.drag = nil, nil
       elseif S.drag then
         S.drag = nil
       elseif S.VV.tool ~= "select" then
@@ -917,8 +998,12 @@ function F.onOpen(V, args, w)
       startJoin(S.sel.i, p and p[1], p and p[2])
       return true
     end
+    if k == 77 or k == 109 then      -- M : mesurer
+      S.VV.tool, S.drag = "measure", nil
+      return true
+    end
     if k == 82 or k == 114 then                                       -- R : pivoter l'objet de 90°
-      if S.VV.tool == "object" then
+      if S.VV.tool == "object" or S.VV.tool == "velux" or S.VV.tool == "faitiere" then
         S.placeAngle = (S.placeAngle + 90) % 360
       else
         furnRotate()

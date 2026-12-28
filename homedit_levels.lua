@@ -74,6 +74,15 @@ return function(S)
         for _, w in ipairs(from.walls) do L.walls[#L.walls + 1] = deepcopy(w) end
       end
       if kind == "up" then
+        H.syncLevel(S.home)
+        for _, o in ipairs(lv) do                          -- les sommets : sur le nouveau dernier étage
+          local fu = o.furniture or {}
+          for k = #fu, 1, -1 do
+            if fu[k].obj == "divers/faitiere" then
+              table.insert(L.furniture, 1, table.remove(fu, k))
+            end
+          end
+        end
         lv[#lv + 1] = L
         H.useLevel(S.home, #lv)
       else
@@ -210,12 +219,25 @@ return function(S)
     local t = {}
     for _, w in ipairs(L.walls) do t[#t + 1] = w.x1 .. "," .. w.y1 .. "," .. w.x2 .. "," .. w.y2 .. "," .. w.thickness end
     for _, r in ipairs(L.rooms) do t[#t + 1] = r.x .. "," .. r.y .. "," .. tostring(r.habitable) end
+    local r = S.home.roof
+    t[#t + 1] = table.concat({ L.elevation, L.height, S.U.minHeight, r and r.shape or "", r and r.height or 0, r and r.thickness or 0 }, ",")
+    local _, at = S.apex()                   -- (un poinçon déplacé : la surface change)
+    t[#t + 1] = at
     local s = table.concat(t, ";")
     local c = statsCache[L]
     if not c or c.sig ~= s then
       local z = H.zones(L)
       H.markNamed(z, L.rooms)
-      c = { sig = s, total = z.total or 0, hab = H.habitableArea(L, z) }
+      z.low = S.lowAreas(L, z)
+      local areas, named = H.roomAreas(L, z)
+      local count = 0                      -- les pièces : nommées, et les zones sans nom assez grandes
+      for i in ipairs(L.rooms) do
+        if areas[i] then count = count + 1 end
+      end
+      for id = 1, z.count do
+        if not named[id] and z.area[id] >= H.MIN_AREA then count = count + 1 end
+      end
+      c = { sig = s, total = z.total or 0, hab = H.habitableArea(L, z), count = count }
       statsCache[L] = c
     end
     return c
